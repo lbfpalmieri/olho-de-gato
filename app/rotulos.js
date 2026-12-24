@@ -136,7 +136,7 @@ function desenharCaixa() {
   h += `<div class="aj-acoes"><b class="aj-buscar${a.buscando ? ' lendo' : ''}" data-buscar="1">${esc(textoBotao(a))}</b></div>`;
   if (a.erro) h += `<div class="aj-erro">${esc(a.erro)}</div>`;
   else if (a.res) {
-    h += a.res.total ? `<div class="aj-res">≈ <strong>${esc(a.res.txt || '?')}</strong> · ${a.res.total >= 100 ? '100+' : a.res.total} à venda</div>`
+    h += a.res.total ? `<div class="aj-res">${/ a /.test(a.res.txt || '') ? '' : '≈ '}<strong>${esc(a.res.txt || '?')}</strong> · ${a.res.poucos && a.res.total < 5 ? 'só ' : ''}${a.res.total >= 100 ? '100+' : a.res.total} à venda${a.res.todos ? '<br>sem compra automática: conta quem vende pessoalmente' : ''}</div>`
       : '<div class="aj-res nada">nenhum à venda: abaixe a % ou desligue um mod</div>';
     if (a.res.id) h += `<div class="aj-trade"><span data-trade="${esc(a.res.id)}">abrir no trade ›</span></div>`;
   }

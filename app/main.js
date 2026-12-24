@@ -837,7 +837,7 @@ function iniciar() {
       // único sem identificar: pode ser mais de um; mostra o mais barato com "+"
       return { txt: v.length > 1 ? `${preco.txt(Math.min(...v))}+` : r.possiveis[0].txt, div: v.length ? Math.min(...v) : 0, duvida: v.length > 1 };
     }
-    if (r.fonte === 'trade') return r.estimativa != null ? { txt: r.estimativaTxt, div: r.estimativa } : { txt: 'sem igual', div: 0, nada: true };
+    if (r.fonte === 'trade') return r.estimativa != null ? { txt: r.estimativaTxt, div: r.estimativa, duvida: !!r.poucos } : { txt: 'sem igual', div: 0, nada: true };
     return null;
   }
   // a busca do trade de um item (raro): o que a caixinha da busca detalhada precisa (filtros com o valor do item)
@@ -1461,7 +1461,7 @@ function iniciar() {
         if (aj) atual.aj = aj;
         mostrarInv(gradeTela());
       }
-      return { ok: true, total: r.total || 0, txt: r.estimativaTxt || null, id: r.id || null };
+      return { ok: true, total: r.total || 0, txt: r.faixaTxt || r.estimativaTxt || null, poucos: !!r.poucos, todos: !!r.todos, id: r.id || null };
     });
     ipcMain.on('arrastar', (_e, v) => {
       if (!win || win.isDestroyed()) return;

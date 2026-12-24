@@ -641,6 +641,7 @@ body.denso4 .c-rota, body.denso4 .c-tabela, body.denso4 .c-tela.vazia, body.dens
 .p-trade:hover, .p-botao:hover { filter: brightness(1.15); box-shadow: 0 0 14px rgba(240, 210, 140, .6); }
 .p-botao { margin: 2px 0 4px; }
 .p-botao.lendo { animation: ouro 1s linear infinite; filter: saturate(.6); }
+.p-aviso { margin-top: 3px; font-size: 12.5px; line-height: 1.3; color: #e2b65c; text-align: center; }
 .p-erro { color: #ffb3a8; font-size: 12.5px; margin-top: 4px; text-align: center; }
 .cartao .p-tab li, .cartao .p-hist li, .cartao .p-lista li { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
 .cartao .p-tab li span, .cartao .p-hist li span, .cartao .p-lista li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -710,7 +711,7 @@ body.recolhido.aviso-esq .toast.preco.compacto.saindo { animation-name: toastLad
 body:not(.recolhido) .toast.preco.compacto { background: rgba(10, 7, 4, .93); }
 .toast.preco.compacto.saindo { animation: toastOut .35s ease-in both; }
 .pc-nome { font-family: var(--sc); font-size: 12.5px; line-height: 1.15; color: var(--rc); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 0 #000; }
-.pc-linha { display: flex; align-items: baseline; gap: 7px; margin-top: 1px; }
+.pc-linha { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 7px; margin-top: 1px; }
 .toast .pc-valor { font-size: 17px; letter-spacing: .3px; color: #fff2cc; text-shadow: 0 1px 0 #000, 0 0 8px rgba(240, 200, 110, .45); white-space: nowrap; }
 .pc-sub { font-size: 11.5px; color: #a89f8e; white-space: nowrap; }
 .pc-trade { margin-left: auto; padding-left: 4px; font-family: var(--sc); font-size: 11.5px; color: var(--ouro-forte); cursor: pointer; white-space: nowrap; }

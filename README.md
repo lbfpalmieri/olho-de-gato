@@ -48,6 +48,10 @@ Para ninguém ficar numa versão antiga sem saber, o programa só volta a funcio
 
 Passe o mouse em cima do item, no jogo, e aperte **Ctrl+C**. O preço aparece do lado do olho e em cima do item no inventário. A busca procura itens com pelo menos 90% do valor de cada mod do seu. O botãozinho ao lado do preço abre a busca detalhada: você escolhe quais mods contam e muda a porcentagem na barrinha.
 
+- **Só conta quem vende com compra automática** (o "Instant Buyout" do site de trade). Se não tiver nenhum, ele busca também quem vende pessoalmente e avisa.
+- **O preço sai de um grupo de vendedores**, não de um anúncio sozinho. Quando tem pouca coisa parecida ou cada um pede um valor, ele avisa e mostra a faixa (por exemplo, "25 a 180 ex") em vez de cravar um número.
+- **Base branca e Wombgift** são buscados com o nível do item igual ou maior que o do seu.
+
 <p align="center">
   <img src="imagens/aviso-preco.png" alt="Aviso de preço ao lado do olho" width="380">
 </p>
@@ -114,7 +118,7 @@ A versão 1.0 lia a tela várias vezes seguidas, o que não seguia essa regra. *
 
 A GGG não aprova nem recomenda nenhum programa de terceiros, e este não tem ligação com ela. Por isso ninguém pode prometer risco zero: o que dá para fazer é seguir a regra publicada sobre leitura, e é o que esta versão faz. Usar é por sua conta e risco, e o autor não se responsabiliza por nenhum tipo de banimento: está nos [termos de uso](TERMOS.md). A busca de preço usa os mesmos endereços do site de trade que os outros programas de preço usam; a GGG não oferece um endereço oficial para isso no PoE 2.
 
-Os preços são uma estimativa pelo que está à venda. Antes de vender algo caro, confira no site de trade.
+Os preços são uma estimativa pelo que está à venda, e em item raro ela erra mais. Antes de vender algo caro, confira no site de trade.
 
 ## Dúvidas
 

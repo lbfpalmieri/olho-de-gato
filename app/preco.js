@@ -38,6 +38,8 @@ const CATEGORIA = {
   'Life Flasks': 'flask.life', 'Mana Flasks': 'flask.mana', 'Charms': 'flask.charm',
   'Waystones': 'map.waystone', 'Tablet': 'map.tablet', 'Relics': 'sanctum.relic',
 };
+// escudo tem mais de um nome no jogo ("Shields", "Crest Shields"...): todos são a mesma categoria no trade
+const categoriaDe = (classe) => CATEGORIA[classe] || (/ Shields$/.test(classe) ? 'armour.shield' : null);
 const ARMA_OU_ARMADURA = /weapon|armour/;
 const MOEDA = { exalted: 'ex', divine: 'div', chaos: 'chaos', alch: 'alch', regal: 'regal', vaal: 'vaal', annul: 'annul', aug: 'aug', transmute: 'transmute' };
 
@@ -140,6 +142,33 @@ function analisar(txt) {
     }
   }
   return item;
+}
+
+// ---------- estimar o preço pelos anúncios mais baratos ----------
+// anuncios: [{ div, conta }] (div = o preço em divine). total: quantos parecidos o trade tem.
+// Um anúncio sozinho lá embaixo (isca, erro de preço) não manda: vale o primeiro GRUPO de vendedores diferentes com
+// preço parecido (até 30% entre o menor e o maior), e a estimativa é o meio dele. Vendedor com 10 anúncios conta um.
+// poucos = não dá pra cravar um preço (menos de 5 parecidos, ou cada um pede uma coisa): vai a faixa.
+// A faixa: com 5 vendedores ou mais, do 2º mais barato até o do meio (as pontas não dizem nada); com menos, do menor ao maior.
+const GRUPO = 1.3, POUCOS = 5;
+function estimar(anuncios, total) {
+  const porConta = new Map();
+  (anuncios || []).forEach((a, i) => {
+    if (a.div == null || !(a.div > 0)) return;
+    const k = a.conta || `sem nome ${i}`;
+    if (!porConta.has(k) || a.div < porConta.get(k)) porConta.set(k, a.div);
+  });
+  const v = [...porConta.values()].sort((a, b) => a - b), n = v.length;
+  if (!n) return null;
+  const poucos = (total || 0) < POUCOS;
+  const faixa = n >= 5 ? { min: v[1], max: v[Math.floor(n / 2)] } : { min: v[0], max: v[n - 1] };
+  if (n < 3) return { div: v[0], ...faixa, poucos };
+  const precisa = n >= 6 ? 3 : 2, pula = Math.max(1, Math.floor(n * 0.2)); // 2 de 10: com mais baratos que isso, eles são o mercado, não isca
+  for (let i = 0; i <= pula; i++) {
+    const g = v.filter((x, j) => j >= i && x <= v[i] * GRUPO + 1e-12);
+    if (g.length >= precisa) return { div: g[Math.floor((g.length - 1) / 2)], ...faixa, poucos };
+  }
+  return { div: v[1], ...faixa, poucos: true }; // cada um pede uma coisa
 }
 
 // ---------- o módulo ----------
@@ -445,7 +474,7 @@ function criar(opcoes = {}) {
   async function prepararItem(item) {
     const listaBases = await carregarBases();
     const base = listaBases.find((b) => b === item.base) || listaBases.find((b) => item.base.includes(b)) || listaBases.find((b) => item.nome.includes(b)) || null;
-    const cat = CATEGORIA[item.classe] || item.catPt || null;
+    const cat = categoriaDe(item.classe) || item.catPt || null;
     const mods = await modsBuscaveis(item, cat);
     const p = item.props;
     const filtros = [];
@@ -460,15 +489,20 @@ function criar(opcoes = {}) {
     // o nível do item (define quais mods dá pra criar nele). Busca só itens normais da mesma base, com nível igual ou
     // maior que o seu; o implícito ("Has 1 Charm Slot") não entra. Só equipamento: waystone normal segue pelo tier.
     const ehBase = item.raridade === 'Normal' && !!cat && /^(weapon|armour|accessory)/.test(cat);
-    if (ehBase && item.nivelItem) filtros.push({ tipo: 'ilvl', chave: 'ilvl', texto: 'Nível do item', v: item.nivelItem });
-    const prep = { ref: proxRef++, item, base, cat, filtros, nMods: mods.length, ehBase };
+    // item de Fenda (os Wombgifts): o que nasce dele depende do nível do item
+    const ehFenda = /Wombgift$/.test(base || '');
+    const comNivel = (ehBase || ehFenda) && !!item.nivelItem;
+    if (comNivel) filtros.push({ tipo: 'ilvl', chave: 'ilvl', texto: 'Nível do item', v: item.nivelItem });
+    const prep = { ref: proxRef++, item, base, cat, filtros, nMods: mods.length, ehBase, comNivel };
     guardados.set(prep.ref, prep);
     if (guardados.size > 30) guardados.delete(guardados.keys().next().value);
     return prep;
   }
 
   // o corpo da busca do trade. estados: [{ ativo, min }] na ordem dos filtros. precisa: quantos mods ligados o item tem que ter (vazio = todos)
-  function corpoBusca(prep, estados, precisa) {
+  // só compra automática ('securable', o "Instant Buyout" do site): no anúncio de quem vende pessoalmente mora a isca de
+  // preço baixo. todos = conta também esses ('available'), pra quando não tem nenhum automático
+  function corpoBusca(prep, estados, precisa, todos) {
     const { item, base, cat } = prep;
     const ligados = prep.filtros.map((f, i) => ({ f, e: estados[i] })).filter((x) => x.e && x.e.ativo);
     const valor = (min) => (min == null ? undefined : { min });
@@ -480,7 +514,7 @@ function criar(opcoes = {}) {
     } else if (mods.length) {
       stats.push({ type: 'count', value: { min: precisa }, filters: mods.flatMap((x) => x.f.ids.map((id) => ({ id, value: valor(x.e.min), disabled: false }))) });
     }
-    const query = { status: { option: 'available' }, stats, filters: {} };
+    const query = { status: { option: todos ? 'available' : 'securable' }, stats, filters: {} };
     const misc = {};
     if (item.raridade === 'Unique' && item.nome && item.nome !== item.base) query.name = item.nome;
     if (base) query.type = base;
@@ -499,28 +533,30 @@ function criar(opcoes = {}) {
   }
 
   // faz a busca e pega os 10 mais baratos
-  async function executar(prep, estados, precisa) {
+  async function executar(prep, estados, precisa, todos) {
     const L = encodeURIComponent(await acharLiga());
-    const corpo = corpoBusca(prep, estados, precisa);
+    const corpo = corpoBusca(prep, estados, precisa, todos);
     ultimaConsulta = corpo;
     const res = await trade(`${TRADE}/search/poe2/${L}`, { method: 'POST', body: JSON.stringify(corpo) }, 'busca');
     const ids = (res.result || []).slice(0, 10);
     let precos = [];
+    const anuncios = [];
     if (ids.length) {
       const f = await trade(`${TRADE}/fetch/${ids.join(',')}?query=${encodeURIComponent(res.id)}&realm=poe2`, { method: 'GET' }, 'anuncios');
       precos = (f.result || []).filter(Boolean).map((x) => {
         const p = x.listing && x.listing.price;
         if (!p) return null;
         const div = paraDiv(p);
+        anuncios.push({ div, conta: x.listing.account && x.listing.account.name }); // a conta só separa os vendedores: não é guardada
         // o preço como está no anúncio (é o que você paga), em português
         return { valor: p.amount, moeda: p.currency, div, txt: `${num(p.amount, 2)} ${MOEDA[p.currency] || p.currency}` };
       }).filter(Boolean);
     }
-    const comDiv = precos.filter((p) => p.div != null).map((p) => p.div).sort((a, b) => a - b);
-    // estimativa: com 3 anúncios ou mais, o 2º mais barato (o 1º às vezes é isca ou erro de preço)
-    const est = comDiv.length ? comDiv[comDiv.length >= 3 ? 1 : 0] : null;
+    const e = estimar(anuncios, res.total || 0), est = e ? e.div : null;
+    const faixaTxt = e && e.poucos && txt(e.min) !== txt(e.max) ? `${txt(e.min)} a ${txt(e.max)}` : null;
     return {
       fonte: 'trade', total: res.total || 0, precos, estimativa: est, estimativaTxt: est != null ? txt(est) : null,
+      poucos: !!(e && e.poucos), faixaTxt, todos: !!todos,
       id: res.id, base: prep.base || prep.item.base, ref: prep.ref,
       // os filtros como foram usados, pro painel mostrar e deixar ajustar
       filtros: prep.filtros.map((f, i) => ({ tipo: f.tipo, texto: f.texto, v: f.v, min: estados[i] ? estados[i].min : null, ativo: !!(estados[i] && estados[i].ativo) })),
@@ -529,7 +565,8 @@ function criar(opcoes = {}) {
 
   // a busca automática do Ctrl+C: no máximo 2 buscas por item (menos buscas = longe do bloqueio do trade).
   // Tentativa 0: todos os mods a 90% do valor (pedido dos comentários, 23/12: com 85% e 70% vinha item bem mais fraco).
-  // 1 (só se a 0 não achou nada): 80% do valor, faltando no máximo 1 mod (2 se o item tem 5 ou mais).
+  // 1 (só se a 0 não achou nada): 80% do valor, faltando no máximo 1 mod (2 se o item tem 5 ou mais), e contando também
+  // quem vende pessoalmente (o painel avisa). O nível do item fica nas duas: item de nível menor é outro preço.
   async function buscarNoTrade(item) {
     const prep = await prepararItem(item);
     const n = prep.nMods;
@@ -537,18 +574,19 @@ function criar(opcoes = {}) {
     for (let tentativa = 0; tentativa < 2; tentativa++) {
       const f = [0.9, 0.8][tentativa];
       const precisa = tentativa === 0 ? null : Math.max(1, n - (n >= 5 ? 2 : 1));
-      const estados = prep.filtros.map((x) => (x.tipo === 'ilvl' ? { ativo: tentativa === 0, min: x.v }
+      const estados = prep.filtros.map((x) => (x.tipo === 'ilvl' ? { ativo: true, min: x.v }
         : { ativo: true, min: x.tipo === 'eq' ? Math.floor(x.v * f) : arred(x.v == null ? null : x.v * f) }));
-      r = await executar(prep, estados, precisa);
+      r = await executar(prep, estados, precisa, tentativa > 0);
       r.tentativa = tentativa;
-      r.regra = prep.ehBase ? (tentativa === 0 && prep.item.nivelItem ? `base normal, nível ${prep.item.nivelItem} ou mais` : 'base normal, qualquer nível')
+      r.regra = prep.ehBase || prep.comNivel || !n ? [prep.ehBase ? 'base normal' : '', prep.comNivel ? `nível ${prep.item.nivelItem} ou mais` : ''].filter(Boolean).join(', ')
         : tentativa === 0 ? 'parecidos (90% de cada valor)' : `com ${precisa} de ${n} mods (${Math.round(f * 100)}% de cada valor)`;
-      if (r.total > 0 || (n === 0 && !(prep.ehBase && prep.item.nivelItem))) break;
+      if (r.total > 0) break;
     }
     return r;
   }
 
-  // você ajustou o filtro no painel (ligou/desligou mods, mudou o mínimo): uma busca só, com todos os ligados
+  // você ajustou o filtro no painel (ligou/desligou mods, mudou o mínimo): uma busca, com todos os ligados. Se não
+  // tiver nenhum com compra automática, mais uma, contando quem vende pessoalmente
   async function rebuscar(ref, ajustes, aviso) {
     const prep = guardados.get(+ref);
     if (!prep) { const e = new Error('esse item saiu da memória: aperte Ctrl+C nele de novo'); throw e; }
@@ -558,7 +596,10 @@ function criar(opcoes = {}) {
       const min = typeof a.min === 'number' && isFinite(a.min) && a.min !== 0 ? a.min : null;
       return { ativo: a.ativo !== false, min };
     });
-    const r = await emFila(() => executar(prep, estados, null), aviso);
+    const r = await emFila(async () => {
+      const auto = await executar(prep, estados, null);
+      return auto.total ? auto : executar(prep, estados, null, true);
+    }, aviso);
     const ligados = estados.filter((e) => e.ativo).length;
     r.regra = `com o seu filtro (${ligados} de ${prep.filtros.length} ligados)`;
     r.editado = true;
@@ -769,4 +810,4 @@ function criar(opcoes = {}) {
   };
 }
 
-module.exports = { criar, analisar, ehItem, ehItemDeOutroIdioma, norm, soLetras };
+module.exports = { criar, analisar, estimar, ehItem, ehItemDeOutroIdioma, norm, soLetras };

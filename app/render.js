@@ -693,10 +693,13 @@ function render(animar) {
 const COR_RARIDADE = { Unique: 'unico', Rare: 'raro', Magic: 'magico', Currency: 'moeda', Gem: 'gema', Normal: 'normal' };
 const pct = (v) => `<span class="${v >= 0 ? 'sobe' : 'desce'}">${v >= 0 ? '+' : ''}${Math.round(v)}%</span>`;
 function nomeItem(p) { const it = (p && p.item) || {}; return it.nome || it.base || 'item'; }
+// o preço do site de trade: com poucos parecidos à venda, a faixa (ex.: 50 a 120 ex) em vez de um número só
+function valorTrade(p) { return p.faixaTxt || `≈ ${p.estimativaTxt || ((p.precos || [])[0] || {}).txt || '?'}`; }
+const quantos = (p) => (p.total >= 100 ? '100+' : p.total);
 function valorCurto(p) {
   if (!p || p.erro) return '?';
   if (p.fonte === 'ninja') return (p.item && p.item.pilha > 1 ? p.totalTxt : p.unitTxt) || '?';
-  if (p.fonte === 'trade') return p.total ? `≈ ${p.estimativaTxt || (p.precos[0] || {}).txt || '?'}` : 'nenhum à venda';
+  if (p.fonte === 'trade') return p.total ? valorTrade(p) : 'nenhum à venda';
   if (p.fonte === 'ninja-base') return 'sem identificar';
   return '…';
 }
@@ -729,8 +732,10 @@ function blocoPreco(p, grande) {
     h += `<div class="p-sub">Único sem identificar. Pode ser:</div><ul class="p-lista">${(p.possiveis || []).map((x) => `<li><span>${esc(x.nome)}</span><b>${esc(x.txt)}</b></li>`).join('')}</ul>`;
   } else if (p.fonte === 'trade') {
     if (p.total) {
-      h += `<div class="p-valor">≈ ${esc(p.estimativaTxt || (p.precos[0] || {}).txt || '?')}</div>`;
-      h += `<div class="p-sub">${p.total >= 100 ? '100+' : p.total} à venda ${esc(p.regra || '')}</div>`;
+      h += `<div class="p-valor">${esc(valorTrade(p))}</div>`;
+      h += `<div class="p-sub">${quantos(p)} à venda ${esc(p.regra || '')}</div>`;
+      if (p.poucos) h += `<div class="p-aviso">${p.total < 5 ? `Só ${p.total} ${p.total === 1 ? 'parecido' : 'parecidos'} à venda` : 'Cada vendedor pede um preço'}: não dá pra cravar o valor.</div>`;
+      if (p.todos) h += '<div class="p-aviso">Nenhum com compra automática: conta também quem vende pessoalmente, e aí pode ter isca.</div>';
       if (grande && p.precos && p.precos.length) h += `<div class="p-chips">${p.precos.map((x) => `<span>${esc(x.txt)}</span>`).join('')}</div>`;
     } else h += '<div class="p-valor nada">nenhum parecido à venda</div>';
     if (grande) h += editorFiltro(p);
@@ -940,7 +945,7 @@ function blocoPrecoCurto(p) {
     valor = !v.length ? '<span class="pc-nada">sem preço</span>' : v.length > 1 ? `${esc(v[v.length - 1].txt)} a ${esc(v[0].txt)}` : esc(v[0].txt);
     sub = 'sem identificar';
   } else if (p.fonte === 'trade') {
-    if (p.total) { valor = `≈ ${esc(p.estimativaTxt || (p.precos[0] || {}).txt || '?')}`; sub = `${p.total >= 100 ? '100+' : p.total} à venda`; }
+    if (p.total) { valor = esc(valorTrade(p)); sub = p.poucos && p.total < 5 ? `só ${p.total} à venda` : `${quantos(p)} à venda`; if (p.todos) sub += ', sem automática'; }
     else valor = '<span class="pc-nada">nada parecido à venda</span>';
   } else valor = '<span class="pc-nada">sem preço</span>';
   const link = p.fonte === 'trade' && p.id && !p.erro && p.estado !== 'buscando' ? `<span class="pc-trade clic" data-trade="${esc(p.id)}">trade ›</span>` : '';
