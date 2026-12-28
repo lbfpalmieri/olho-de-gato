@@ -1,5 +1,6 @@
 // Atualização com um clique (pedido do Buzi, 23/12): o botão "Atualizar agora" baixa a versão nova da página oficial do
 // Olho de Gato no GitHub, confere o arquivo (tamanho e SHA-256 informados pelo GitHub) e só então instala.
+// Desde a 1.5.0 ele baixa sozinho, com o jogo fechado, e o botão só reabre (pedido do Buzi, 27/12).
 // Aqui fica a parte sem janela; quem mostra o cartão e fecha o programa é o main.js.
 // Nada disto olha a tela do jogo nem a área de transferência.
 const fs = require('fs');
@@ -74,8 +75,25 @@ async function baixar({ fetch, arquivo, destino, aoAndar = () => {}, espera = 30
   } finally { clearTimeout(vigia); }
 }
 
-// Versão portátil: o Windows não deixa mexer no arquivo de um programa aberto. Então a versão nova é baixada com outro
-// nome na mesma pasta, abre no lugar da antiga e, com a antiga já fechada, se copia por cima dela.
+// o arquivo que já está no computador é o original? (conferido de novo na hora de abrir: pode ter sido mexido ou cortado)
+async function confere(caminho, arquivo) {
+  try {
+    if (fs.statSync(caminho).size !== arquivo.tamanho) return false;
+    const h = crypto.createHash('sha256');
+    for await (const b of fs.createReadStream(caminho)) h.update(b);
+    return h.digest('hex') === arquivo.sha;
+  } catch { return false; }
+}
+// a versão portátil abre de outra pasta: copia e confere a cópia
+async function copiar(de, para, arquivo) {
+  try { await fs.promises.copyFile(de, para); } catch { throw erro('não consegui gravar o arquivo nesta pasta.'); }
+  if (await confere(para, arquivo)) return para;
+  try { fs.unlinkSync(para); } catch {}
+  throw erro('o arquivo baixado não bateu com o original, então não instalei.');
+}
+
+// Versão portátil: o Windows não deixa mexer no arquivo de um programa aberto. Então a versão nova é copiada com outro
+// nome pra mesma pasta, abre no lugar da antiga e, com a antiga já fechada, se copia por cima dela.
 // O nome provisório muda se quem está aberto já é um arquivo provisório.
 const PROVISORIOS = ['Olho-de-Gato-nova.exe', 'Olho-de-Gato-nova-2.exe'];
 const ehProvisorio = (exe) => PROVISORIOS.includes(path.basename(exe));
@@ -105,4 +123,4 @@ function limparSobras(arquivos) {
   return !faltou;
 }
 
-module.exports = { BASE, NOMES, maior, lerVersao, baixar, PROVISORIOS, ehProvisorio, nomeProvisorio, porNoLugar, abrirSolto, limparSobras };
+module.exports = { BASE, NOMES, maior, lerVersao, baixar, confere, copiar, PROVISORIOS, ehProvisorio, nomeProvisorio, porNoLugar, abrirSolto, limparSobras };

@@ -24,16 +24,16 @@ const COMECO = [
 const INTEIRA = {
   corrompido: 'Corrupted', 'corrompido duas vezes': 'Twice Corrupted', espelhado: 'Mirrored', 'nao modificavel': 'Unmodifiable', santificado: 'Sanctified',
 };
-// "{ Modificador Implícito — Patuá }" -> "{ Implicit Modifier }"
+// "{ Modificador Implícito — Patuá }" -> "{ Implicit Modifier }"; o tier e o lado (prefixo ou sufixo) vão junto
 function cabecalho(l) {
-  const t = simples(l);
+  const t = simples(l), nt = /\([^()]*: (\d+)\)/.exec(t), tier = nt ? ` (Tier: ${nt[1]})` : '', lado = t.includes('sufixo') ? ' Suffix' : t.includes('prefixo') ? ' Prefix' : '';
   if (t.includes('implicito')) return '{ Implicit Modifier }';
-  if (t.includes('rompido')) return '{ Fractured Modifier }';
-  if (t.includes('profanado')) return '{ Desecrated Modifier }';
-  if (t.includes('criou') || t.includes('criado')) return '{ Crafted Modifier }';
+  if (t.includes('rompido')) return `{ Fractured${lado} Modifier${tier} }`;
+  if (t.includes('profanado')) return `{ Desecrated${lado} Modifier${tier} }`;
+  if (t.includes('criou') || t.includes('criado')) return `{ Crafted${lado} Modifier${tier} }`;
   if (t.includes('melhoria')) return '{ Enchant Modifier }';
   if (/\bruna|nucleo de alma|aumento/.test(t)) return '{ Rune Modifier }';
-  return '{ Prefix Modifier }';
+  return `{${lado || ' Unknown'} Modifier${tier} }`;
 }
 // o texto do item com os rótulos em inglês; os nomes e os mods continuam em português
 function rotulosEmIngles(txt) {

@@ -4,39 +4,26 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; script-src 'self'">
 <title>Olho de Gato: teclas de atalho</title>
+<link rel="stylesheet" href="tema.css">
 <style>
-@font-face { font-family: "OlhoSC"; src: url("fontes/alegreya-sc.woff2") format("woff2"); }
-@font-face { font-family: "Olho"; src: url("fontes/alegreya.woff2") format("woff2"); }
-:root { --ouro: #e2c48c; --ouro-forte: #f0cd7e; --bronze: #6b5434; --verde: #5ff04c; --vermelho: #ff6a55; --texto: #e6ddcb; --sc: "OlhoSC", "Palatino Linotype", Georgia, serif; --rg: "Olho", "Palatino Linotype", Georgia, serif; }
-* { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; overflow: hidden; user-select: none; font-variant-numeric: lining-nums; }
-body { font-family: var(--rg); color: var(--texto); background: radial-gradient(120% 70% at 50% 0%, #33230f 0%, #17100a 55%, #0a0705 100%); border: 1px solid #000; outline: 2px solid var(--ouro); outline-offset: -5px; padding: 18px 22px 16px; }
-header { -webkit-app-region: drag; text-align: center; }
-h1 { margin: 0; font: normal 27px/1.1 var(--sc); letter-spacing: .8px; color: var(--ouro-forte); text-shadow: 0 2px 0 #000; }
-header p { margin: 4px 0 12px; font-size: 15px; color: #cfc4ae; }
-.x { -webkit-app-region: no-drag; position: absolute; right: 14px; top: 14px; width: 28px; height: 28px; font: 20px/1 var(--rg); }
-button { font-family: inherit; color: var(--ouro); background: linear-gradient(180deg, #2a2016, #120d08); border: 1px solid var(--bronze); cursor: pointer; }
-button:hover, button:focus-visible { border-color: var(--ouro-forte); color: #fff; outline: none; }
-ul { list-style: none; margin: 0; padding: 0; }
-li { display: flex; align-items: center; gap: 12px; padding: 6px 0; border-top: 1px solid rgba(107, 84, 52, .45); }
-li div { flex: 1; min-width: 0; font-size: 17px; line-height: 1.15; }
-li small { display: block; font-size: 13.5px; color: #a3967f; }
-.tecla { width: 196px; height: 38px; font: normal 17px/1 var(--sc); letter-spacing: .4px; color: var(--ouro-forte); }
-.tecla.ouvindo { color: #1a1107; background: linear-gradient(180deg, #f7dd9b, #c99a45); border-color: #000; box-shadow: 0 0 0 1px var(--ouro-forte), 0 0 16px rgba(240, 190, 90, .55); }
-.tecla.fixa { display: grid; place-items: center; border: 1px dashed var(--bronze); color: #a3967f; }
-#recado { min-height: 40px; margin: 10px 0 8px; font-size: 15px; line-height: 1.3; text-align: center; color: #cfc4ae; }
-#recado.bom { color: var(--verde); } #recado.ruim { color: var(--vermelho); }
-footer { display: flex; justify-content: space-between; gap: 10px; }
-footer button { flex: 1; height: 36px; font: normal 17px/1 var(--sc); letter-spacing: .4px; }
-#pronto { color: #1a1107; background: linear-gradient(180deg, #f7dd9b, #c99a45); border-color: #000; }
+.janela .sobre { margin: 10px 0 6px; }
+.linha { min-height: 58px; padding: 7px 0; }
+.linha small { margin-top: 0; }
+.tecla { width: 196px; }
+.tecla.fixa { background: none; border-style: dashed; color: var(--texto-3); cursor: default; pointer-events: none; }
+#recado { min-height: 42px; margin-top: 8px; }
+.baixo { justify-content: space-between; }
 </style>
 </head>
-<body>
-<header><h1>Teclas de atalho</h1><p>Clique numa tecla e aperte a nova.</p></header>
-<button class="x" id="fechar" title="Fechar">×</button>
-<ul id="lista"></ul>
-<div id="recado" aria-live="polite"></div>
-<footer><button id="padrao">Voltar ao padrão</button><button id="pronto">Pronto</button></footer>
+<body class="janela">
+<div class="moldura">
+  <header class="cima"><img class="olho" src="ui/olho.png" alt=""><h1>Teclas de atalho</h1><button class="fechar" id="fechar" title="Fechar"><svg class="i" viewBox="0 0 16 16"><path d="m4 4 8 8M12 4l-8 8"/></svg></button></header>
+  <p class="sobre">Clique numa tecla e aperte a nova.</p>
+  <ul id="lista"></ul>
+  <div id="recado" aria-live="polite"></div>
+  <footer class="baixo"><button class="botao" type="button" id="padrao">Voltar ao padrão</button><button class="botao forte" type="button" id="pronto">Pronto</button></footer>
+</div>
+<script src="idioma.js"></script>
 <script src="teclas-janela.js"></script>
 </body>
 </html>

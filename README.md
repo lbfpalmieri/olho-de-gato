@@ -1,10 +1,10 @@
 <p align="center">
-  <img src="imagens/capa.png" alt="Olho de Gato: guia dos Atos e preço dos itens em cima do Path of Exile 2, em português" width="900">
+  <img src="imagens/capa.png" alt="Olho de Gato: guia dos Atos, diário de mapas e preço dos itens em cima do Path of Exile 2, em português" width="900">
 </p>
 
 <p align="center">
-  Um olhinho que fica em cima do <b>Path of Exile 2</b>: mostra o que fazer em cada área dos Atos e quanto vale o seu item.<br>
-  Em português, de graça, sem cadastro e sem pedir senha.
+  Um olhinho que fica em cima do <b>Path of Exile 2</b>: mostra o que fazer em cada área dos Atos, conta os seus mapas no endgame e diz quanto vale o seu item.<br>
+  Em português ou em inglês, de graça, sem cadastro e sem pedir senha.
 </p>
 
 <p align="center">
@@ -36,9 +36,11 @@ Obrigado a todo mundo que avisou. 👊🏻
 
 ## Como atualizar
 
-**Da versão 1.2.0 em diante:** quando sai uma versão nova, aparece um aviso com o botão **Atualizar agora**. Clicou, ele baixa daqui, confere se o arquivo é o original, instala e abre de novo sozinho. As suas configurações e marcações continuam.
+**Da versão 1.5.0 em diante:** quando sai uma versão nova, ele baixa daqui sozinho, com o jogo fechado, e confere se o arquivo é o original. Quando está tudo pronto, aparece um aviso com o botão **Reabrir agora**: ele fecha, atualiza e abre de novo. As suas configurações e marcações continuam.
 
-Para ninguém ficar numa versão antiga sem saber, o programa só volta a funcionar depois de atualizar. Se a versão sair enquanto você joga, ele só avisa e deixa para pedir quando o jogo fechar ou abrir de novo.
+**Da 1.2.0 à 1.4.0:** o aviso vem com o botão **Atualizar agora**. Clicou, ele baixa, confere, instala e abre de novo sozinho.
+
+Para ninguém ficar numa versão antiga sem saber, com a versão nova pronta o programa só volta a funcionar depois de reabrir. Enquanto você joga ele não baixa nem trava nada: deixa para quando o jogo fechar ou abrir de novo.
 
 **Da 1.0 ou da 1.1 para a nova:** essa é a última vez na mão. Abra o [instalador novo](https://github.com/lbfpalmieri/olho-de-gato/releases/latest) por cima, sem desinstalar nada. Na versão portátil, troque o arquivo antigo pelo novo, na mesma pasta.
 
@@ -46,7 +48,13 @@ Para ninguém ficar numa versão antiga sem saber, o programa só volta a funcio
 
 ### Preço do item com Ctrl+C
 
-Passe o mouse em cima do item, no jogo, e aperte **Ctrl+C**. O preço aparece do lado do olho e em cima do item no inventário. A busca procura itens com pelo menos 90% do valor de cada mod do seu. O botãozinho ao lado do preço abre a busca detalhada: você escolhe quais mods contam e muda a porcentagem na barrinha.
+Passe o mouse em cima do item, no jogo, e aperte **Ctrl+C**. O preço aparece do lado do olho e em cima do item no inventário. A busca procura itens com pelo menos 90% do valor dos mods que pesam no preço. Você liga e desliga cada mod e muda a porcentagem na barrinha, ou usa um dos três atalhos prontos (**Que dão valor**, **Todos** e **Exato**).
+
+**A lista do trade aparece ali mesmo.** Na aba **Preços** ficam os anúncios mais baratos, com o preço, há quanto tempo estão à venda e quantos mods são iguais aos do seu item. Clique num deles para ver os mods. O navegador só abre se você clicar em **Abrir no trade**.
+
+<p align="center">
+  <img src="imagens/lista.png" alt="Aba Preços com os mods da busca e a lista de anúncios do trade" width="420">
+</p>
 
 - **Só conta quem vende com compra automática** (o "Instant Buyout" do site de trade). Se não tiver nenhum, ele busca também quem vende pessoalmente e avisa.
 - **O preço sai de um grupo de vendedores**, não de um anúncio sozinho. Quando tem pouca coisa parecida ou cada um pede um valor, ele avisa e mostra a faixa (por exemplo, "25 a 180 ex") em vez de cravar um número.
@@ -57,6 +65,22 @@ Passe o mouse em cima do item, no jogo, e aperte **Ctrl+C**. O preço aparece do
 </p>
 <p align="center">
   <img src="imagens/inventario.png" alt="Preços em cima dos itens do inventário e a busca detalhada" width="800">
+</p>
+
+### Tier de cada mod
+
+O mesmo Ctrl+C mostra o **tier** de cada mod, quanto ele rolou dentro do tier e se ainda sobra espaço para criar outro prefixo ou sufixo. Ajuda a decidir se vale a pena investir no item antes de vender.
+
+<p align="center">
+  <img src="imagens/mods.png" alt="Tier e rolagem de cada mod do item" width="420">
+</p>
+
+### Waystone: ele avisa dos mods que te matam
+
+Dê Ctrl+C numa waystone e marque os mods que o seu personagem não aguenta. A próxima waystone que tiver um deles vem com um aviso vermelho. A lista é sua e fica guardada só no seu computador.
+
+<p align="center">
+  <img src="imagens/waystone.png" alt="Aviso dos mods de mapa marcados como perigosos" width="420">
 </p>
 
 ### Preços na tela com Ctrl+Shift+E
@@ -76,7 +100,15 @@ Cada aperto lê a tela uma vez. Rolou a lista ou mudou alguma coisa na janela? A
 Ele percebe em que área você entrou e mostra as tarefas na ordem, o caminho, como o chefe ataca e as recompensas que são permanentes. Clique numa tarefa para marcar como feita, ou aperte **Ctrl+Shift+Q** com a lista de missões à vista para ele marcar as que já foram.
 
 <p align="center">
-  <img src="imagens/atos.png" alt="Guia da área com tarefas, caminho e chefe" width="400">
+  <img src="imagens/atos.png" alt="Guia da área com tarefas, caminho e chefe" width="420">
+</p>
+
+### Diário de mapas
+
+A aba **Mapas** é um diário: o tempo do mapa em que você está, as mortes, a média por mapa, quantos você faz por hora e os últimos que fez. Tudo sai do arquivo de registro que o próprio jogo escreve. Não quer? Desligue em **Ajustes** › **Jogo**.
+
+<p align="center">
+  <img src="imagens/mapas.png" alt="Diário de mapas com tempo, mortes e ritmo da sessão" width="420">
 </p>
 
 ### Buscas salvas (regex) no clique do olho
@@ -85,18 +117,34 @@ Clique no olho: abre um menu pequeno do lado dele. Guarde ali os textos que voc�
 
 O próprio jogo faz a busca. O Olho de Gato só cola o texto: **um clique seu, uma vez**. Se preferir, o texto fica copiado e você cola com Ctrl+V.
 
+Na janela **Buscas salvas** dá para copiar a lista inteira e mandar para um amigo, ou colar a que ele mandou.
+
 ### Moeda e base do jeito que você quiser
 
-- **Moeda dos preços:** botão direito no olho perto do relógio › **Moeda dos preços**. Escolha Divine, Chaos, Exalted ou deixe na automática.
+- **Moeda dos preços:** em **Ajustes**, escolha Divine, Exalted, Chaos ou deixe na automática.
 - **Arma e armadura:** a busca compara com todas as bases do mesmo tipo, pelo DPS, pela defesa e pelos mods. Quer só a base do seu item? Ligue **Só a base** na busca detalhada.
 
 ### DPS e comparação com o que você usa
 
-No Ctrl+C de uma arma, o DPS aparece junto do preço. Clique em **uso este** no item que você tem equipado: os próximos do mesmo tipo mostram o que melhora e o que piora.
+No Ctrl+C de uma arma, o DPS aparece junto do preço. Clique em **Eu uso este** no item que você tem equipado: os próximos do mesmo tipo mostram o que melhora e o que piora.
 
-## Atalhos
+## Três idiomas
 
-Quer outras teclas? Clique no botão do teclado, no alto do painel, ou com o botão direito no olho perto do relógio › **Trocar as teclas de atalho**. Só o Ctrl+C não muda, porque é do próprio jogo.
+Em **Ajustes** › **Idioma**, escolha um dos três:
+
+- **Híbrido** (o padrão): as explicações em português e as coisas do jogo em inglês, como no jogo em inglês.
+- **Português:** tudo em português, com os nomes dos itens e dos mods como o jogo em português escreve.
+- **English:** tudo em inglês.
+
+O guia dos Atos é sempre em português.
+
+## Ajustes e atalhos
+
+O botão de **Ajustes** fica no alto do painel e no menu do olho. Ali você muda o idioma, o lugar do painel (no centro, na esquerda ou na direita), o tamanho, a transparência, a moeda, a liga e as teclas, e liga ou desliga o preço e a leitura do registro do jogo. Tudo grava na hora.
+
+Saiu versão nova? Um passo a passo com imagens mostra o que mudou. Dá para pular, e para ver de novo em **Ajustes** › **Ver o que mudou**.
+
+Quer outras teclas? Em **Ajustes** › **Trocar as teclas**. Só o Ctrl+C não muda, porque é do próprio jogo.
 
 | Atalho | O que faz |
 |---|---|
@@ -105,10 +153,10 @@ Quer outras teclas? Clique no botão do teclado, no alto do painel, ou com o bot
 | **Ctrl+Shift+Q** | Lê as missões na tela e atualiza o guia |
 | **Ctrl+Shift+O** | Esconde ou mostra |
 | **Ctrl+Shift+M** | Solta para mover e trava de novo |
-| **Ctrl+Shift+C** | Modo compacto |
+| **Ctrl+Shift+C** | Abre o painel e recolhe no olho |
 | **Ctrl+Shift+←** e **→** | Área anterior e próxima do guia |
 
-O resto fica no menu: botão direito no olho, perto do relógio do Windows. Lá você muda o tamanho, a liga e fecha o programa.
+Para fechar o programa: botão direito no olho, perto do relógio do Windows.
 
 ## O que precisa
 
@@ -121,15 +169,19 @@ O resto fica no menu: botão direito no olho, perto do relógio do Windows. Lá 
 
 O código inteiro está nesta página, para quem quiser conferir.
 
-**Ele usa:** o arquivo de registro do jogo (`Client.txt`, para saber em que área você está), o texto do item que você copia com Ctrl+C e a imagem da tela do jogo, lida pelo próprio Windows, no seu computador.
+**Ele usa:** o arquivo de registro do jogo (`Client.txt`, para saber em que área você está e contar os mapas), o texto do item que você copia com Ctrl+C e a imagem da tela do jogo, lida pelo próprio Windows, no seu computador.
 
-**Ele não faz:** não altera o jogo nem os arquivos dele, não lê a memória do jogo, não clica por você, não faz nada sozinho, não pede login, senha ou cookie, e não manda nada sobre você para o autor. Pela internet, só conversa com o site oficial do Path of Exile, com o poe.ninja (preços) e com o GitHub (para saber se saiu versão nova e baixá-la quando você clica em Atualizar agora).
+**Ele não faz:** não altera o jogo nem os arquivos dele, não lê a memória do jogo, não clica por você, não faz nada sozinho, não pede login, senha ou cookie, e não manda nada sobre você para o autor. Pela internet, só conversa com o site oficial do Path of Exile, com o poe.ninja (preços) e com o GitHub (para saber se saiu versão nova e baixá-la).
 
 **A única hora em que ele aperta tecla** é na busca salva: quando você clica numa delas, ele abre a caixa de procurar do jogo (Ctrl+F), cola o texto (Ctrl+V) e confirma (Enter). Uma vez por clique, só com o jogo na frente. Não quer? É só não usar as buscas salvas.
 
 ### E a regra da GGG?
 
-A [política da GGG para programas de terceiros](https://www.pathofexile.com/developer/docs) diz que a tela e a área de transferência só podem ser lidas **uma vez por tecla apertada**. A partir da versão 1.1.0, é assim que o Olho de Gato funciona: Ctrl+C, Ctrl+Shift+E e Ctrl+Shift+Q fazem uma leitura cada, segurar a tecla conta como um aperto só, e ele não lê a tela sozinho em nenhum momento.
+A [política da GGG para programas de terceiros](https://www.pathofexile.com/developer/docs#policy) (em inglês) diz que a tela e a área de transferência só podem ser lidas **uma vez por tecla apertada**. A partir da versão 1.1.0, é assim que o Olho de Gato funciona: Ctrl+C, Ctrl+Shift+E e Ctrl+Shift+Q fazem uma leitura cada, segurar a tecla conta como um aperto só, e ele não lê a tela sozinho em nenhum momento.
+
+**E o arquivo de registro (`Client.txt`)?** A mesma política permite programas que leem os registros do jogo, desde que só leiam e que você saiba o que é feito com o que foi lido. O Olho de Gato usa esse arquivo para duas coisas: saber em que área você está (guia dos Atos) e contar os mapas. Nada disso sai do seu computador. Não quer? Desligue **Ler o registro do jogo** em **Ajustes** › **Jogo**.
+
+➜ **[Clique aqui para ler a regra na íntegra](https://www.pathofexile.com/developer/docs#policy)**, no site da GGG.
 
 A mesma política diz que um macro tem que ser acionado por você, ter uma função só e fazer uma ação só no jogo. As buscas salvas (1.4.0) foram feitas assim: um clique seu cola um texto na caixa de procurar, que só destaca itens na sua tela. Outros programas conhecidos do jogo fazem do mesmo jeito, mas a GGG não publicou uma resposta sobre este caso. O programa vem sem nenhuma busca salva: só usa quem quiser.
 

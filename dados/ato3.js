@@ -80,7 +80,7 @@ window.GUIA.atos[3] = {
           'Bata **depois da pancada final** da sequência.',
         ],
       },
-      recompensa: [{ t: 'Book of Specialisation: **+2 pontos de set de arma**', perm: true, escolha: 'Use nos nós de set de arma da árvore da build.' }],
+      recompensa: [{ t: 'Book of Specialisation: **+2 pontos de set de arma**', perm: true, escolha: 'Use nos nós de set de arma da sua árvore.' }],
       pular: ['Troubled Camp: só loot.', 'Vaal Beacon: liga (Vaal Ruins), opcional.', 'Pedra **A Warning**: runa da The Runeseeker (Mystic Refuge), opcional.'],
     },
     G3_4: {
@@ -93,7 +93,7 @@ window.GUIA.atos[3] = {
       ],
       caminho: ['Só liga à Jungle Ruins: volte por ela ou pelo waypoint.'],
       recompensa: [
-        { t: 'Venom Draught: **um bônus à escolha**', perm: true, escolha: '**Stone**: 25% increased Stun Threshold (atordoa menos). **Veil**: 30% increased Elemental Ailment Threshold (congela e queima menos). **Clarity**: 25% increased Mana Regeneration Rate. Pra traps: **Clarity** se a mana acaba; senão **Stone**. Uma fonte diz que dá pra trocar depois, na tela da árvore.' },
+        { t: 'Venom Draught: **um bônus à escolha**', perm: true, escolha: '**Stone**: 25% increased Stun Threshold (atordoa menos). **Veil**: 30% increased Elemental Ailment Threshold (congela e queima menos). **Clarity**: 25% increased Mana Regeneration Rate. Vive sem mana? **Clarity**. Senão, **Stone**. Uma fonte diz que dá pra trocar depois, na tela da árvore.' },
         "Servi também dá um **Artificer's Orb**.",
       ],
       pular: ['Abyss: opcional.', 'Vaal Beacon: liga (Vaal Ruins), opcional.', 'Pedra **A Reprieve**: runa da The Runeseeker, opcional.'],
@@ -117,10 +117,10 @@ window.GUIA.atos[3] = {
       chefe: {
         nome: 'Xyclucian, the Chimera',
         dicas: [
-          'Resiste só **15%** a fogo, gelo e raio: as traps de gelo vão bem.',
+          'Resiste só **15%** a fogo, gelo e raio: qualquer dano serve.',
           'Bafos de fogo, gelo, raio e caos em cone: vá **pro lado**.',
           'Quando ele sobe num dos **3 pilares** e ataca de longe, **quebre o pilar**: ele cai atordoado.',
-          'Atordoado = hora de descarregar as traps.',
+          'Atordoado = hora de soltar todo o seu dano.',
         ],
       },
       pular: ['Ravaged Camp e Toxic Bloom: só loot.', 'Vaal Beacon e Ritual of the Lost: opcionais.'],
@@ -151,7 +151,7 @@ window.GUIA.atos[3] = {
           '**Bahlak**: no mergulho que pisca vermelho, ande e role quando ele cair. Depois do loop no ar vêm 5 linhas retas: **fique atrás dele**.',
         ],
       },
-      recompensa: [{ t: '**+2 pontos de Ascensão**', perm: true, escolha: 'Gaste na árvore de Ascensão da build.' }],
+      recompensa: [{ t: '**+2 pontos de Ascensão**', perm: true, escolha: 'Gaste na árvore da sua Ascendência.' }],
     },
     G3_6_1: {
       nome: "Jiquani's Machinarium", nivel: 37, curto: '+10% de fogo',
@@ -167,7 +167,7 @@ window.GUIA.atos[3] = {
       chefe: {
         nome: 'Blackjaw, the Remnant',
         dicas: [
-          '**Fraco contra gelo** (−15%) e resiste 90% a fogo: bom pras traps.',
+          '**Fraco contra gelo** (−15%) e resiste **90% a fogo**.',
           'Bafo de fogo em cone: vá pro lado.',
           'Três pancadas seguidas abrem **rachaduras** no chão: saia da linha.',
           'Anel de fogo (**Fire Lacerate**): fique **fora do anel**.',
@@ -187,7 +187,7 @@ window.GUIA.atos[3] = {
       chefe: {
         nome: 'Zicoatl, Warden of the Core',
         dicas: [
-          'Resiste **45% a gelo** e a fogo, fraco contra raio: use Cluster e Shrapnel (físico) também.',
+          'Resiste **45% a gelo** e também a fogo. É **fraco contra raio**.',
           'Raios em linha: saia da linha.',
           'Onda em **triângulo**: fique perto de uma ponta ou role pra trás dele.',
           'Charm de **Topaz** ajuda contra os raios.',
@@ -260,7 +260,7 @@ window.GUIA.atos[3] = {
         nome: 'Mektul, the Forgemaster',
         dicas: [
           '**Fraco contra gelo** (−15%), resiste 90% a fogo.',
-          'Tem tempo: não enrole, descarregue as traps.',
+          'Tem tempo: não enrole, solte todo o seu dano.',
           'No **Heat Burst**, fique longe dos pilares.',
         ],
       },
@@ -279,7 +279,7 @@ window.GUIA.atos[3] = {
         nome: 'The Queen of Filth',
         dicas: [
           'Sem resistência: qualquer dano serve.',
-          'Bate **físico e caos** e se mexe muito: plante as traps no caminho dela.',
+          'Bate **físico e caos** e se mexe muito: ataque quando ela parar.',
           'Cogumelos explodem: estoure **de longe**.',
           'Círculos amaldiçoados no chão: saia deles.',
         ],
@@ -301,7 +301,7 @@ window.GUIA.atos[3] = {
       chefe: {
         nome: 'Ketzuli, High Priest of the Sun',
         dicas: [
-          '**Fraco contra gelo** (−30%): ótimo pras traps. Só bate **fogo**: use a **Flame Core** antes.',
+          '**Fraco contra gelo** (−30%). Só bate **fogo**: use a **Flame Core** antes.',
           '**Blazing Salvo**: continue andando, **não role**. Dois buracos negros deixam lento: fique longe deles.',
           'Depois da sequência de investidas ele **para um pouco**: hora de bater.',
           'Na chuva de projéteis ele fica imune: só desvie.',
@@ -319,7 +319,7 @@ window.GUIA.atos[3] = {
       chefe: {
         nome: 'Viper Napuatzi',
         dicas: [
-          'Resiste só **15%** a gelo: traps normais.',
+          'Resiste só **15%** a gelo.',
           'Bate físico, caos e fogo, em **2 fases**.',
           'Os soldados jogam **lanças dos lados**: role pra sair da faixa.',
           'A arena **encolhe**: não fique na borda.',
@@ -336,7 +336,7 @@ window.GUIA.atos[3] = {
         { t: 'No **altar de sacrifício**, ponha o coração e apunhale com a **Sacrificial Dagger**.', q: 'coracao', d: 'Marcador no mapa: **Blood Sacrifice**. Dá **+2 pontos de arma** na hora. Faça antes da Black Chambers.' },
         { t: 'Atravesse Aggorat e entre na **Black Chambers**.', q: 'main', para: 'G3_17' },
       ],
-      recompensa: [{ t: 'Blood Sacrifice: **+2 pontos de set de arma**', perm: true, escolha: 'Use nos nós de set de arma da árvore da build.' }],
+      recompensa: [{ t: 'Blood Sacrifice: **+2 pontos de set de arma**', perm: true, escolha: 'Use nos nós de set de arma da sua árvore.' }],
       pular: ['Undamaged Core: só loot.', 'Idols de ouro (**Peculiar Fortunes**): venda pro Oswald.'],
     },
     G3_17: {
@@ -352,7 +352,7 @@ window.GUIA.atos[3] = {
       chefe: {
         nome: 'Doryani, Royal Thaumaturge',
         dicas: [
-          'Resiste 45% a fogo e raio, **0% a gelo**: as traps entram bem.',
+          'Resiste 45% a fogo e raio, **0% a gelo**.',
           "Em **50%** de vida ele chama o **Doryani's Triumph** (vida cheia, sem resistência): é a segunda parte.",
           'Gemas vermelhas soltam raios quando você chega perto: lute longe delas.',
           '**Magnetism Slam**: não pare de andar.',

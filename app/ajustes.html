@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; script-src 'self'">
+<title>Olho de Gato: ajustes</title>
+<!-- Três abas curtas (28/12: "aqui tem muita coisa"): cada uma cabe inteira, sem rolar. O que é escolha de quase todo mundo
+     fica na primeira. -->
+<link rel="stylesheet" href="tema.css">
+<style>
+#abas { margin-top: 16px; }
+.pagina { flex: 1; min-height: 0; margin: 8px -12px 0 0; padding-right: 12px; overflow-y: auto; }
+.pagina[hidden] { display: none; }
+.fundo { display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: var(--texto-2); }
+input[type=range] { width: 140px; height: 24px; background: none; appearance: none; cursor: pointer; }
+input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(var(--mel), var(--mel)) 0 / var(--cheio, 50%) 100% no-repeat, #4b4144; }
+input[type=range]::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; margin-top: -6px; border: 4px solid var(--mel); border-radius: 50%; background: var(--luz); }
+#atalhos { display: flex; flex-wrap: wrap; gap: 5px 16px; margin-top: 6px; }
+.par { display: inline-flex; align-items: center; gap: 7px; }
+#pasta { overflow-wrap: anywhere; }
+.ver { margin-top: 9px; color: var(--mel-claro); background: var(--brasa-fundo); border-color: var(--brasa-borda); }
+.ver .i { width: 14px; height: 14px; }
+</style>
+</head>
+<body class="janela">
+<div class="moldura">
+  <header class="cima"><img class="olho" src="ui/olho.png" alt=""><h1>Ajustes</h1><button class="fechar" id="fechar" title="Fechar"><svg class="i" viewBox="0 0 16 16"><path d="m4 4 8 8M12 4l-8 8"/></svg></button></header>
+  <nav class="seg" id="abas"><button type="button" data-p="tela" aria-pressed="true">Tela</button><button type="button" data-p="precos" aria-pressed="false">Preços</button><button type="button" data-p="jogo" aria-pressed="false">Jogo</button></nav>
+  <section class="pagina" id="p-tela">
+    <div class="linha larga"><div>Onde o painel abre</div><div class="seg" id="lado"></div></div>
+    <div class="linha larga"><div>Idioma<small id="sobre-idioma"></small></div><div class="seg" id="idioma"></div></div>
+    <div class="linha larga"><div>Tamanho da letra e do painel</div><div class="seg" id="tamanho"></div></div>
+    <div class="linha"><div>Fundo do painel</div><div class="fundo"><span>transparente</span><input type="range" id="fundo" min="60" max="100" step="2" aria-label="Fundo do painel"><span>sólido</span></div></div>
+    <div class="linha"><div>Menos movimento<small>Corta as animações.</small></div><button class="liga" type="button" role="switch" id="calmo" aria-label="Menos movimento"></button></div>
+  </section>
+  <section class="pagina" id="p-precos" hidden>
+    <div class="linha"><div>Preço com Ctrl+C<small>Com o mouse em cima do item, no jogo.</small></div><button class="liga" type="button" role="switch" id="precos" aria-label="Preço com Ctrl+C"></button></div>
+    <div class="linha larga"><div>Moeda do preço</div><div class="seg" id="moeda"></div></div>
+    <div class="linha"><div>Liga</div><select class="campo" id="liga" aria-label="Liga"></select></div>
+    <div class="linha"><div>Teclas de atalho<small id="atalhos"></small></div><button class="botao" type="button" id="teclas">Trocar</button></div>
+    <div class="linha"><div>Buscas salvas<small>Os textos que você usa pra procurar no baú e na loja.</small></div><button class="botao" type="button" id="buscas">Abrir</button></div>
+  </section>
+  <section class="pagina" id="p-jogo" hidden>
+    <div class="linha"><div>Ler o registro do jogo<small>O jogo escreve num arquivo (Client.txt) a área em que você entra, as mortes e o seu nível. O Olho lê isso pra acompanhar os Atos e contar os Mapas. Ele só lê: não muda nada no jogo e nada disso sai do seu computador.</small><button class="botao peq ver" type="button" id="regra">Ver a regra da GGG<svg class="i" viewBox="0 0 16 16"><path d="M6.5 3.5H3.5v9h9v-3M9 2.5h4.5V7M13 3 7.5 8.5"/></svg></button></div><button class="liga" type="button" role="switch" id="lerLog" aria-label="Ler o registro do jogo"></button></div>
+    <div class="linha"><div>Pasta do registro<small id="pasta"></small></div><button class="botao" type="button" id="log">Trocar</button></div>
+    <div class="linha"><div>Mods perigosos<small id="perigosos"></small></div><button class="botao" type="button" id="perigos">Limpar</button></div>
+    <div class="linha"><div>Lugar do olho<small id="onde"></small></div><button class="botao" type="button" id="canto">Voltar pro canto</button></div>
+  </section>
+  <footer class="baixo"><span class="recado sobre">Tudo grava na hora.</span><button class="botao" type="button" id="novidades">Ver o que mudou</button><button class="botao forte" type="button" id="pronto">Pronto</button></footer>
+</div>
+<script src="idioma.js"></script>
+<script src="ajustes-janela.js"></script>
+</body>
+</html>

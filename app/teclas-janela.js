@@ -9,16 +9,17 @@ function desenhar() {
   const ul = $('lista'); ul.textContent = '';
   const linha = (nome, sobre, bt) => {
     const li = document.createElement('li'), d = document.createElement('div'), s = document.createElement('small');
-    d.textContent = nome; s.textContent = sobre; d.append(s); li.append(d, bt); ul.append(li);
+    li.className = 'linha'; d.textContent = nome; s.textContent = sobre; d.append(s); li.append(d, bt); ul.append(li);
   };
-  const fixa = document.createElement('span'); fixa.className = 'tecla fixa'; fixa.textContent = 'Ctrl+C';
-  linha('Preço do item', 'embaixo do mouse', fixa);
+  const fixa = document.createElement('span'); fixa.className = 'botao tecla fixa'; fixa.textContent = 'Ctrl+C';
+  linha('Preço do item', 'Do item embaixo do mouse.', fixa);
   for (const a of acoes) {
     const b = document.createElement('button');
-    b.className = `tecla${ouvindo === a.id ? ' ouvindo' : ''}`; b.dataset.id = a.id;
-    b.textContent = ouvindo === a.id ? 'aperte a nova…' : a.cara || 'escolher';
+    b.className = `botao tecla${ouvindo === a.id ? ' forte' : ''}`; b.dataset.id = a.id;
+    b.textContent = ouvindo === a.id ? 'Aperte a nova…' : a.cara || 'Escolher';
     linha(a.nome, a.sobre, b);
     // combinação comprida (Ctrl+Alt+Shift+PageDown): a letra diminui até caber no botão
+    window.idioma.ja();
     for (let f = 16; f >= 10 && b.scrollWidth > b.clientWidth; f--) b.style.fontSize = `${f - 1.5}px`;
   }
 }

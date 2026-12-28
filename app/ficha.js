@@ -51,7 +51,7 @@
     return Object.keys(n).length ? { classe: String(f.classe).slice(0, 40), nome: String(f.nome || '').slice(0, 60), n } : null;
   }
 
-  const numero = (v, casas) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: casas, minimumFractionDigits: 0 });
+  const numero = (v, casas) => Number(v).toLocaleString(raiz && raiz.idioma ? raiz.idioma.loc() : 'pt-BR', { maximumFractionDigits: casas, minimumFractionDigits: 0 });
   // os números da arma, pra mostrar em evidência: { dps: '412', partes: ['físico 380', 'elemental 32', 'crítico 10%'] }
   function arma(f) {
     if (!f || !f.n || !f.n.dps) return null;

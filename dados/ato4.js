@@ -10,7 +10,7 @@
    - "ids" em Arastas e Ngakanu: só a versão da história conta (G4_8b, G4_11_1b). A primeira visita, pacífica
      (G4_8a, G4_11_1a), mostra a mesma ficha mas não marca nada. */
 window.GUIA.atos[4] = {
-  dica: 'Resistência **−30%** no Ato 4 (fogo, frio e raio): pra ficar em 75% precisa somar **105%**. O ato é de ilhas: o **Makoru** leva de barco e o **nível sobe na ordem em que você faz**. Precisa de **3 peças da arma**; a quarta ilha de chefe prende o **Matiki**. O ato dá **4 pontos de arma, +5% de mana, +10% de raio, 3 tatuagens**, Lesson e frascos, quase tudo fora da história. Hartlin, Great White, Diamora e Prisoner resistem **60% a gelo**: Cluster e Shrapnel neles.',
+  dica: 'Resistência **−30%** no Ato 4 (fogo, frio e raio): pra ficar em 75% precisa somar **105%**. O ato é de ilhas: o **Makoru** leva de barco e o **nível sobe na ordem em que você faz**. Precisa de **3 peças da arma**; a quarta ilha de chefe prende o **Matiki**. O ato dá **4 pontos de arma, +5% de mana, +10% de raio, 3 tatuagens**, Lesson e frascos, quase tudo fora da história. Hartlin, Great White, Diamora e Prisoner resistem **60% a gelo**: se o seu dano é de gelo, leve outro junto.',
   fim: 'FRAct4Complete',
   // nomes das missões como aparecem no painel do jogo (o OCR procura por eles)
   missoes: {
@@ -102,7 +102,7 @@ window.GUIA.atos[4] = {
       chefe: {
         nome: 'Krutog, Lord of Kin',
         dicas: [
-          'Resiste só a raio (30%): as traps de gelo batem cheio.',
+          'Resiste só a raio (30%): os outros batem cheio.',
           '**3 pancadas seguidas** que não dá pra bloquear: o golpe pega nos pés, **role por entre as pernas** dele.',
           'Vômito deixa poça de sulfite: saia dela. A **Sulphite Potion** (+10% raio) ajuda aqui.',
         ],
@@ -126,7 +126,7 @@ window.GUIA.atos[4] = {
       chefe: {
         nome: 'The Great White One',
         dicas: [
-          '**Resiste 60% a gelo** e é **fraco a raio**: Cluster e Shrapnel fazem o grosso.',
+          '**Resiste 60% a gelo** e é **fraco a raio**.',
           'Bate **físico e gelo**: confira a resistência a gelo.',
         ],
       },
@@ -145,7 +145,7 @@ window.GUIA.atos[4] = {
       chefe: {
         nome: 'Diamora, Song of Death',
         dicas: [
-          '**Resiste 60% a gelo** e é **fraca a raio**: Cluster e Shrapnel fazem o grosso.',
+          '**Resiste 60% a gelo** e é **fraca a raio**.',
           'O canto e o olhar **petrificam**: leve o **Thawing Charm**.',
           'Fase imune: leque de luz e 4 espelhos d\'água. **Fique fora da luz** e mate as **Ghastly Sirens** primeiro.',
         ],
@@ -205,7 +205,7 @@ window.GUIA.atos[4] = {
       fazer: [
         { t: 'Fale com a **Navali**, pegue a **Tattoo of Hinekora** e **use**.', q: 'ancestrais', ocr: ['speak to navali', 'reward from navali', 'tattoo of hinekora'], d: 'Botão direito: **+2 pontos de set de arma** pra sempre.' },
       ],
-      recompensa: [{ t: 'Tattoo of Hinekora: **+2 pontos de set de arma**', perm: true, escolha: 'Gaste nos próximos pontos de arma da imagem da árvore.' }],
+      recompensa: [{ t: 'Tattoo of Hinekora: **+2 pontos de set de arma**', perm: true, escolha: 'Gaste nos pontos de set de arma da sua árvore.' }],
     },
     G4_2_1: {
       nome: 'Kedge Bay', nivel: 49, curto: 'praia', desvio: true,
@@ -236,14 +236,14 @@ window.GUIA.atos[4] = {
       chefe: {
         nome: 'Captain Hartlin',
         dicas: [
-          '**Resiste 60% a gelo**: Cluster e Shrapnel fazem o grosso.',
+          '**Resiste 60% a gelo**: qualquer outro dano rende mais.',
           'A onda (Tidal Wave) empurra e **congela**: leve o **Thawing Charm**.',
           'Caveira que gira: **verde** = âncoras caem, **roxa** = afogados entram, **vermelha** = canhões na praia. Saia das marcas.',
-          'Depois, o **Omniphobia**: golpes fortes de perto e vômito. Plante as traps e fique longe.',
+          'Depois, o **Omniphobia**: golpes fortes de perto e vômito. Fique longe.',
         ],
       },
       recompensa: [
-        { t: 'Mist-shrouded Tome: **+2 pontos de set de arma**', perm: true, escolha: 'Gaste nos próximos pontos de arma da imagem da árvore.' },
+        { t: 'Mist-shrouded Tome: **+2 pontos de set de arma**', perm: true, escolha: 'Gaste nos pontos de set de arma da sua árvore.' },
         'Tujen: 7.500 de ouro e Uncut Skill Gem nível 13.',
       ],
     },
@@ -275,7 +275,7 @@ window.GUIA.atos[4] = {
       chefe: {
         nome: 'The Prisoner',
         dicas: [
-          '**Resiste 60% a gelo**: Cluster e Shrapnel fazem o grosso.',
+          '**Resiste 60% a gelo**: qualquer outro dano rende mais.',
           'Em **50%, 25% e 10%** ele fica imune e se cura: corra pra **Ballista** na borda e dispare (no último, 3 tiros).',
           'Anéis que se espalham dão lentidão e sangram: saia do **círculo vermelho**.',
           'A cada tiro de Ballista ele ganha um ataque novo: fique atento.',
@@ -393,7 +393,7 @@ window.GUIA.atos[4] = {
           'Aos **50%** vira "the Fallen": arena nova e vida cheia. Aos **20%** vira "the Consumed": imune um instante, depois combo e espinhos no chão.',
           "**Tawhoa's Blessing** faz um anel de plantas onde o dano dele cai muito: **fique dentro**.",
           'Ramako põe fogo no chão; Arohongui solta um raio de gelo: saia da linha.',
-          'Gancho e pancadas de perto: plante as traps e mantenha distância.',
+          'Gancho e pancadas de perto: mantenha distância.',
         ],
       },
       recompensa: ['Fim do Ato 4: o Makoru leva pra **Oriath** (Ato 5).'],

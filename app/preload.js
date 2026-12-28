@@ -10,7 +10,12 @@ contextBridge.exposeInMainWorld('olho', {
   aoTela: (f) => ipcRenderer.on('tela', (_e, d) => f(d)),
   tabela: (cat) => ipcRenderer.invoke('tabela', cat),
   rebuscar: (ref, ajustes) => ipcRenderer.invoke('rebuscar', ref, ajustes),
+  maisAnuncios: (ref) => ipcRenderer.invoke('mais-anuncios', ref),
   aoRotulos: (f) => ipcRenderer.on('rotulos', (_e, d) => f(d)),
+  // o idioma: 'misto', 'pt' ou 'en'. O sendSync é de propósito: a página já abre no idioma certo, sem piscar
+  idioma: () => ipcRenderer.sendSync('idioma'),
+  nomesPt: () => ipcRenderer.invoke('nomes-pt'),
+  aoIdioma: (f) => ipcRenderer.on('idioma', (_e, d) => f(d)),
   aoAviso: (f) => ipcRenderer.on('aviso', (_e, d, ms) => f(d, ms)),
   // janela "Teclas de atalho"
   teclas: () => ipcRenderer.invoke('teclas'),
@@ -21,12 +26,25 @@ contextBridge.exposeInMainWorld('olho', {
   buscas: () => ipcRenderer.invoke('buscas'),
   salvarBuscas: (l) => ipcRenderer.invoke('salvar-buscas', l),
   fecharBuscas: () => ipcRenderer.send('fechar-buscas'),
+  copiarBuscas: () => ipcRenderer.invoke('buscas-copiar'),
+  colarBuscas: (t) => ipcRenderer.invoke('buscas-colar', t),
+  // janela "Ajustes"
+  ajustes: () => ipcRenderer.invoke('ajustes'),
+  ajustar: (campo, v) => ipcRenderer.invoke('ajustar', campo, v),
+  fecharAjustes: () => ipcRenderer.send('fechar-ajustes'),
+  aoPrecosLigado: (f) => ipcRenderer.on('precos-ligado', (_e, v) => f(!!v)),
+  // diário de mapas, e os mods de mapa que você marca como perigosos
+  aoDiario: (f) => ipcRenderer.on('diario', (_e, d) => f(d)),
+  aoPerigos: (f) => ipcRenderer.on('perigos', (_e, l) => f(l)),
+  marcarPerigo: (k, sim) => ipcRenderer.send('perigo', k, !!sim),
   abrirGerador: () => ipcRenderer.send('abrir-gerador'),
   aoBuscas: (f) => ipcRenderer.on('buscas', (_e, d) => f(d)),
   aoBuscaFeita: (f) => ipcRenderer.on('busca-feita', (_e, d) => f(d)),
   // "é o que eu uso": guarda os números do item pra comparar com os próximos (null = esquecer o dessa classe)
   equipar: (classe, ficha) => ipcRenderer.invoke('equipar', classe, ficha),
+  // as melhorias da versão nova, um passo por vez
   novidadeLida: () => ipcRenderer.send('novidade-lida'),
+  verNovidades: () => ipcRenderer.send('ver-novidades'),
   // cartão "saiu versão nova"
   atualizarInfo: () => ipcRenderer.invoke('atualizar-info'),
   atualizarAgora: () => ipcRenderer.send('atualizar-agora'),
@@ -35,6 +53,7 @@ contextBridge.exposeInMainWorld('olho', {
   // cartão dos termos de uso
   aceitarTermos: () => ipcRenderer.send('aceitar-termos'),
   lerTermos: () => ipcRenderer.send('ler-termos'),
+  verRegra: (qual) => ipcRenderer.send('ver-regra', qual), // a página oficial da GGG, no trecho da regra
   aoAtualizar: (f) => ipcRenderer.on('atualizar', (_e, d) => f(d)),
   aoFoto: (f) => ipcRenderer.on('foto', (_e, sim) => f(sim)),
   aoTelaAviso: (f) => ipcRenderer.on('tela-aviso', (_e, d) => f(d)),

@@ -11,7 +11,7 @@
 const caixa = document.getElementById('rotulos');
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const perto = (e, sel) => (e.target && e.target.closest ? e.target.closest(sel) : null);
-const num = (v, c = 2) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: c });
+const num = (v, c = 2) => Number(v).toLocaleString(window.idioma.loc(), { maximumFractionDigits: c });
 const ICONE = '<svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><path d="M2 4h7M12 4h2M2 8h2M7 8h7M2 12h8M13 12h1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="10.5" cy="4" r="1.6" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="5.5" cy="8" r="1.6" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="11.5" cy="12" r="1.6" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';
 
 // "165 ex" -> número em destaque e a moeda pequena (cabe na casa e lê mais fácil)
@@ -51,7 +51,7 @@ function casas(lista) {
     if (el.className !== cls) el.className = cls;
     if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
     if (el.getAttribute('style') !== st) el.setAttribute('style', st);
-    caberNaCasa(el, x);
+    el.casa = x; caberNaCasa(el, x);
   }
   for (const [k, el] of vivos) if (!ficam.has(k)) { el.remove(); vivos.delete(k); }
 }
@@ -68,6 +68,10 @@ function caberNaCasa(el, x) {
   const m = el.offsetWidth / 2 + 2, l = Math.round(Math.max(m, Math.min(window.innerWidth - m, x.x)));
   if (l !== Math.round(x.x)) el.style.left = `${l}px`;
 }
+
+// a letra é um arquivo que só carrega quando aparece: já vem carregada pro primeiro preço, e se chegar depois, mede de novo
+for (const f of ['600 12px Manrope', '700 12px Manrope', '800 12px Manrope', '600 12px Sora', '700 12px Sora']) document.fonts.load(f).catch(() => {});
+document.fonts.addEventListener('loadingdone', () => { for (const el of vivos.values()) if (el.casa) caberNaCasa(el, el.casa); if (aberta) posicionar(); });
 
 // ---------- a caixinha da busca detalhada ----------
 const caixinha = document.createElement('div');
@@ -92,8 +96,18 @@ function abrirCaixa(k) {
   const r = aj.filtros.filter((f) => f.ativo && f.tipo !== 'ilvl' && f.v > 0 && f.min != null).map((f) => f.min / f.v).sort((a, b) => a - b);
   const pct = r.length ? Math.max(50, Math.min(100, Math.round((r[Math.floor(r.length / 2)] * 100) / 5) * 5)) : 90;
   window.olho.caixaInv(true);
-  aberta = { k, pct, ativos: aj.filtros.map((f) => f.ativo !== false), buscando: false, esperaAte: 0, fila: 0, res: null, erro: null };
+  aberta = { k, pct, kit: '', ativos: aj.filtros.map((f) => f.ativo !== false), buscando: false, esperaAte: 0, fila: 0, res: null, erro: null };
   ultimo = ''; // o preço da casa ganha o destaque "editando"
+  desenharCaixa();
+}
+// tudo que o item tem, só o que costuma dar o preço, ou igualzinho a ele (100% de cada mod)
+const KITS = [['bons', 'Que dão valor'], ['tudo', 'Todos'], ['exato', 'Exato']];
+function porKit(kit) {
+  const a = aberta, aj = a && dados.get(a.k);
+  if (!aj || a.buscando) return;
+  a.ativos = aj.filtros.map((f) => (f.tipo !== 'mod' ? f.ativo !== false : kit === 'bons' ? !!f.bom : !f.noTotal));
+  if (kit === 'exato') a.pct = 100;
+  a.kit = kit; a.res = null; a.erro = null;
   desenharCaixa();
 }
 function fecharCaixa() {
@@ -106,9 +120,9 @@ function fecharCaixa() {
 }
 function textoBotao(a) {
   if (!a.buscando) return 'Buscar';
-  if (a.esperaAte > Date.now()) return `esperando o trade: ${Math.max(1, Math.ceil((a.esperaAte - Date.now()) / 1000))} s`;
-  if (a.fila) return `na fila do trade (${a.fila} na frente)…`;
-  return 'buscando…';
+  if (a.esperaAte > Date.now()) return `Esperando o trade: ${Math.max(1, Math.ceil((a.esperaAte - Date.now()) / 1000))} s`;
+  if (a.fila) return `Na fila do trade (${a.fila} na frente)…`;
+  return 'Buscando…';
 }
 function desenharCaixa() {
   const a = aberta;
@@ -119,26 +133,26 @@ function desenharCaixa() {
   if (el) el.classList.add('editando');
   const nome = aj.nome || 'Item raro';
   const rar = !el ? 'raro' : ['unico', 'magico', 'normal'].find((c) => el.classList.contains(c)) || 'raro';
-  let h = `<div class="aj-topo"><span>Busca detalhada</span><b class="aj-x" data-fechar="1" title="fechar">×</b></div>`;
-  h += `<div class="aj-nome ${rar}">${esc(nome)}</div>`;
+  let h = `<div class="aj-topo"><div class="aj-nome ${rar}">${esc(nome)}</div><span class="botao ico peq" data-fechar="1" title="Fechar"><svg class="i" viewBox="0 0 16 16"><path d="m4 4 8 8M12 4l-8 8"/></svg></span></div>`;
+  if (aj.filtros.filter((f) => f.tipo === 'mod').length > 1) h += `<div class="seg">${KITS.map(([kit, n]) => `<span class="${a.kit === kit ? 'on' : ''}" data-kit="${kit}">${n}</span>`).join('')}</div>`;
   h += '<div class="aj-mods">';
   aj.filtros.forEach((f, i) => {
     const liga = a.ativos[i];
     const min = minDe(f, a.pct);
     const val = f.v == null ? `<em>${f.tipo !== 'base' ? 'tem o mod' : liga ? '' : 'qualquer uma'}</em>` : `<em>${num(f.v)} <u>›</u> <strong>${num(min)}</strong></em>`;
-    h += `<div class="aj-mod${liga ? '' : ' off'}" data-mod="${i}"><span class="aj-caixa"></span><span class="aj-txt">${esc(f.texto)}</span>${val}</div>`;
+    h += `<div class="aj-mod${liga ? '' : ' off'}" data-mod="${i}"><span class="aj-caixa"><svg class="i" viewBox="0 0 16 16"><path d="m3.5 8.5 3 3 6-7"/></svg></span><span class="aj-txt">${f.tier ? `<span class="tier t${Math.min(f.tier, 9)}">T${f.tier}</span>` : ''}${esc(f.texto)}</span>${val}</div>`;
   });
   h += '</div>';
   const frac = (a.pct - 50) / 50;
-  h += `<div class="aj-pct">valor dos mods: <strong>${a.pct}%</strong> <span>do seu item</span></div>`;
+  h += `<div class="aj-pct">Pelo menos <strong>${a.pct}%</strong> de cada</div>`;
   h += `<div class="aj-barra" data-barra="1"><div class="aj-trilho"><div class="aj-cheio" style="width:${(frac * 100).toFixed(1)}%"></div><div class="aj-pino" style="left:${(frac * 100).toFixed(1)}%"></div></div>`;
-  h += `<div class="aj-marcas">${[50, 60, 70, 80, 90, 100].map((v) => `<span class="${v === a.pct ? 'on' : ''}">${v}</span>`).join('')}</div></div>`;
-  h += `<div class="aj-acoes"><b class="aj-buscar${a.buscando ? ' lendo' : ''}" data-buscar="1">${esc(textoBotao(a))}</b></div>`;
+  h += '</div>';
+  h += `<span class="botao aj-buscar ${a.buscando ? 'quieto' : 'forte'}" data-buscar="1">${esc(textoBotao(a))}</span>`;
   if (a.erro) h += `<div class="aj-erro">${esc(a.erro)}</div>`;
   else if (a.res) {
     h += a.res.total ? `<div class="aj-res">${/ a /.test(a.res.txt || '') ? '' : '≈ '}<strong>${esc(a.res.txt || '?')}</strong> · ${a.res.poucos && a.res.total < 5 ? 'só ' : ''}${a.res.total >= 100 ? '100+' : a.res.total} à venda${a.res.todos ? '<br>sem compra automática: conta quem vende pessoalmente' : ''}</div>`
-      : '<div class="aj-res nada">nenhum à venda: abaixe a % ou desligue um mod</div>';
-    if (a.res.id) h += `<div class="aj-trade"><span data-trade="${esc(a.res.id)}">abrir no trade ›</span></div>`;
+      : '<div class="aj-res nada">Nenhum à venda. Abaixe a % ou desmarque um mod.</div>';
+    if (a.res.id) h += `<div class="aj-trade"><span class="botao peq" data-lista="1">Ver a lista</span><span class="botao peq" data-trade="${esc(a.res.id)}">Abrir no trade</span></div>`;
   }
   caixinha.innerHTML = h;
   caixinha.hidden = false;
@@ -149,10 +163,13 @@ function desenharCaixa() {
 function posicionar() {
   if (!aberta || !grade) return;
   const el = vivos.get(aberta.k);
+  window.idioma.ja();
   caixinha.style.zoom = '';
-  const z = Math.max(0.5, Math.min(1, Math.floor(((window.innerHeight - 8) / caixinha.offsetHeight) * 100) / 100));
+  let z = Math.max(0.5, Math.min(1, Math.floor(((window.innerHeight - 8) / caixinha.offsetHeight) * 100) / 100));
+  // encolhida, uma linha pode quebrar diferente e a altura muda: confere de novo
+  for (let i = 0; z < 1 && i < 4; i++) { caixinha.style.zoom = z; const sobra = caixinha.getBoundingClientRect().height - (window.innerHeight - 8); if (sobra <= 0) break; z = Math.max(0.5, z - 0.03); }
   const W = caixinha.offsetWidth * z, H = caixinha.offsetHeight * z, naDir = grade.x + grade.w + 14;
-  const left = grade.x - 14 - W >= 4 || naDir + W > window.innerWidth - 4 ? Math.max(4, Math.round(grade.x - 14 - W)) : Math.round(naDir);
+  const left = grade.x - 14 - W >= 4 || naDir + W > window.innerWidth - 4 ? Math.max(4, Math.round(Math.min(grade.x - 14, el ? el.getBoundingClientRect().left - 5 : Infinity) - W)) : Math.round(naDir); // nem em cima do preço do item da primeira coluna
   const alvo = el ? parseFloat(el.style.top) - grade.s / 2 : grade.y + grade.h / 2;
   const top = Math.max(4, Math.min(window.innerHeight - H - 4, Math.round(alvo - H / 2)));
   if (z < 1) caixinha.style.zoom = z;
@@ -164,7 +181,7 @@ async function buscar() {
   const a = aberta;
   const aj = a && dados.get(a.k);
   if (!a || !aj || a.buscando) return;
-  if (!a.ativos.some(Boolean)) { a.erro = 'ligue pelo menos um mod'; desenharCaixa(); return; }
+  if (!a.ativos.some(Boolean)) { a.erro = 'Marque pelo menos um mod.'; desenharCaixa(); return; }
   a.buscando = true; a.erro = null; a.esperaAte = 0; a.fila = 0;
   desenharCaixa();
   let r = null;
@@ -191,7 +208,7 @@ function pctDoMouse(e) {
   const r = t.getBoundingClientRect();
   const f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
   const pct = 50 + Math.round(f * 10) * 5;
-  if (pct !== aberta.pct) { aberta.pct = pct; aberta.res = null; desenharCaixa(); }
+  if (pct !== aberta.pct) { aberta.pct = pct; aberta.kit = ''; aberta.res = null; desenharCaixa(); }
 }
 
 // ---------- mouse: só o botão e a caixinha pegam o clique ----------
@@ -215,10 +232,13 @@ document.addEventListener('mouseup', (e) => {
   if (!aberta) return;
   if (perto(e, '[data-fechar]')) { fecharCaixa(); setSobre(false); return; }
   if (perto(e, '[data-buscar]')) { buscar(); return; }
+  if (perto(e, '[data-lista]')) { fecharCaixa(); window.olho.botao('aba:precos'); return; } // o painel do Olho, com os mods e os anúncios
   const tr = perto(e, '[data-trade]');
   if (tr) { window.olho.botao(`trade:${tr.dataset.trade}`); return; }
+  const kt = perto(e, '[data-kit]');
+  if (kt) { porKit(kt.dataset.kit); return; }
   const md = perto(e, '[data-mod]');
-  if (md && !aberta.buscando) { const i = +md.dataset.mod; aberta.ativos[i] = !aberta.ativos[i]; aberta.res = null; aberta.erro = null; desenharCaixa(); }
+  if (md && !aberta.buscando) { const i = +md.dataset.mod; aberta.ativos[i] = !aberta.ativos[i]; aberta.kit = ''; aberta.res = null; aberta.erro = null; desenharCaixa(); }
 });
 
 window.olho.aoRotulos((d) => {
@@ -248,6 +268,7 @@ window.olho.aoRotulos((d) => {
     return `<div class="rot${x.melhor ? ' melhor' : ''}${direita ? ' direita' : ''}" data-r="${x.r + 8}" style="left:${left}px;top:${meio}px">${esc(x.txt)}${un}</div>`;
   }).join('');
   // etiqueta comprida que passaria da beira: vai pro outro lado da linha; se nem ali couber, encosta na beira
+  window.idioma.ja();
   for (const el of caixa.querySelectorAll('.rot')) {
     const w = el.offsetWidth, L = document.documentElement.clientWidth;
     if (!el.classList.contains('direita') && parseFloat(el.style.left) - w < 2) { el.classList.add('direita'); el.style.left = `${el.dataset.r}px`; }

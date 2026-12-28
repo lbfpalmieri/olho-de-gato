@@ -15,21 +15,22 @@ async function gravar() {
 function gravarJa() { clearTimeout(gravarTimer); gravarTimer = setTimeout(gravar, 350); }
 function idNovo() { let i = 1; while (lista.some((b) => b.id === `b${i}`)) i++; return `b${i}`; }
 
+const desenho = (d) => `<svg class="i" viewBox="0 0 16 16"><path d="${d}"/></svg>`; // os mesmos ícones do painel
 function linha(b, i) {
   const li = document.createElement('li');
   const nome = document.createElement('input'), sobe = document.createElement('button'), tira = document.createElement('button');
   nome.value = b.nome; nome.maxLength = 40; nome.placeholder = 'Nome (ex.: Anel com vida)'; nome.spellcheck = false;
   nome.addEventListener('input', () => { b.nome = nome.value; gravarJa(); });
-  sobe.textContent = '↑'; sobe.title = 'Subir na lista'; sobe.disabled = !i;
+  nome.className = 'campo'; sobe.className = tira.className = 'botao ico'; sobe.innerHTML = desenho('m4 10 4-4 4 4'); sobe.title = 'Subir na lista'; sobe.disabled = !i;
   sobe.addEventListener('click', () => { lista.splice(i - 1, 0, lista.splice(i, 1)[0]); desenhar(); gravarJa(); });
-  tira.textContent = '×'; tira.title = 'Apagar';
+  tira.innerHTML = desenho('m4 4 8 8M12 4l-8 8'); tira.title = 'Apagar';
   tira.addEventListener('click', () => {
     lista.splice(i, 1); desenhar(); gravarJa();
     recado(`Apagada: ${b.nome || 'sem nome'}. `); apagada = { b, i };
-    const d = document.createElement('span'); d.textContent = 'Desfazer'; d.id = 'desfazer'; $('recado').append(d);
+    const d = document.createElement('button'); d.type = 'button'; d.className = 'botao peq'; d.textContent = 'Desfazer'; d.id = 'desfazer'; $('recado').append(d);
   });
   const caixa = document.createElement('div'), texto = document.createElement('textarea'), conta = document.createElement('div');
-  caixa.className = 'texto'; texto.value = b.texto; texto.placeholder = '"maximum life" "resistance"'; texto.spellcheck = false;
+  caixa.className = 'texto'; texto.className = 'campo'; texto.value = b.texto; texto.placeholder = '"maximum life" "resistance"'; texto.spellcheck = false;
   const contar = () => { conta.textContent = `${texto.value.length}/${limite}`; conta.className = `conta${texto.value.length >= limite ? ' cheia' : ''}`; };
   texto.addEventListener('input', () => {
     const limpo = texto.value.replace(/[\r\n]+/g, ' ');
@@ -46,11 +47,11 @@ function desenhar() {
   if (!lista.length) {
     const v = document.createElement('div'), t = document.createElement('b');
     v.className = 'vazia'; t.textContent = 'Nenhuma busca ainda';
-    const d = document.createElement('div'); d.append(t, document.createElement('br'), 'Clique em Nova busca e cole o texto,', document.createElement('br'), 'ou monte um no poe2.re.');
-    v.append(d); ul.append(v);
+    v.append(t, 'Clique em Nova busca e cole o texto, ou monte um no poe2.re.'); ul.append(v);
   }
   lista.forEach((b, i) => ul.append(linha(b, i)));
   $('nova').disabled = lista.length >= maximo;
+  $('copiar').disabled = !lista.some((b) => b.texto);
 }
 async function fechar() { if (gravarTimer) await gravar(); window.olho.fecharBuscas(); }
 
@@ -62,9 +63,25 @@ $('nova').addEventListener('click', () => {
   lista.push({ id: idNovo(), nome: '', texto: '' }); desenhar();
   const ul = $('lista'); ul.scrollTop = ul.scrollHeight; ul.lastElementChild.querySelector('input').focus();
 });
+// guardar ou mandar a lista pra alguém, e juntar a que alguém mandou (o texto repetido não entra de novo)
+$('copiar').addEventListener('click', async () => {
+  if (gravarTimer) await gravar();
+  const n = await window.olho.copiarBuscas();
+  recado(n ? `${n === 1 ? '1 busca copiada' : `${n} buscas copiadas`}. Agora é só colar onde quiser.` : 'Nenhuma busca com texto pra copiar.', n ? 'bom' : 'ruim');
+});
+const abrirColar = (sim) => { $('colar').hidden = !sim; $('cola').value = ''; if (sim) $('cola').focus(); };
+$('abrir-colar').addEventListener('click', () => abrirColar($('colar').hidden));
+$('desistir').addEventListener('click', () => abrirColar(false));
+$('juntar').addEventListener('click', async () => {
+  if (gravarTimer) await gravar();
+  const r = await window.olho.colarBuscas($('cola').value);
+  if (!r.entraram) { recado('Nada novo aí: ou a lista está vazia, ou você já tem essas.', 'ruim'); return; }
+  lista = r.lista; abrirColar(false); desenhar(); $('lista').scrollTop = $('lista').scrollHeight;
+  recado(r.entraram === 1 ? 'Entrou 1 busca.' : `Entraram ${r.entraram} buscas.`, 'bom');
+});
 $('gerador').addEventListener('click', () => window.olho.abrirGerador());
 $('pronto').addEventListener('click', fechar);
 $('fechar').addEventListener('click', fechar);
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fechar(); });
+document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if ($('colar').hidden) fechar(); else abrirColar(false); });
 window.addEventListener('beforeunload', () => { if (gravarTimer) gravar(); });
 window.olho.buscas().then((r) => { lista = r.lista; limite = r.limite; maximo = r.maximo; desenhar(); recado(''); });

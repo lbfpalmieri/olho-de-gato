@@ -187,7 +187,7 @@ window.GUIA.atos[2] = {
         ],
       },
       recompensa: [
-        { t: '**Primeira Ascendência + 2 pontos de Ascendência**', perm: true, escolha: 'Escolha a Ascendência do seu build. Na dúvida, me mande um print das opções.' },
+        { t: '**Primeira Ascendência + 2 pontos de Ascendência**', perm: true, escolha: 'Escolha a Ascendência que combina com a sua build. Leia as duas com calma: é a escolha que mais muda o personagem.' },
         'Primeira vez: o Rattlecage dá uma **Uncut Spirit Gem**.',
       ],
       pular: ['Uma segunda Djinn Barya (Watchful Twins, em Deshar) dá outra corrida, mas **não** dá pontos de novo.'],
@@ -263,7 +263,7 @@ window.GUIA.atos[2] = {
           'Quando ela **mergulha**, paredes de osso fecham as saídas menos uma: **saia pela abertura** (ou quebre uma parede) antes da explosão.',
         ],
       },
-      recompensa: [{ t: 'Book of Specialisation: **+2 pontos de set de arma**', perm: true, escolha: 'Gaste nos pontos de set de arma da árvore. Na dúvida, me mande um print da árvore.' }],
+      recompensa: [{ t: 'Book of Specialisation: **+2 pontos de set de arma**', perm: true, escolha: 'Gaste nos pontos de set de arma da árvore. Dá pra guardar e gastar depois.' }],
       pular: ['**Looted Vault**: vazio, pule.', '**Abandoned shrine** com emboscada de areia: só um Magic Amulet.'],
     },
     G2_4_2: {
@@ -349,7 +349,7 @@ window.GUIA.atos[2] = {
         'Área aberta e grande: a saída sobe pro **Path of Mourning**.',
         'A Fallen Dekhara fica no **pé de uma das torres** (tendência).',
       ],
-      recompensa: [{ t: 'Book of Specialisation: **+2 pontos de set de arma**', perm: true, escolha: 'Gaste nos pontos de set de arma da árvore. Na dúvida, me mande um print da árvore.' }],
+      recompensa: [{ t: 'Book of Specialisation: **+2 pontos de set de arma**', perm: true, escolha: 'Gaste nos pontos de set de arma da árvore. Dá pra guardar e gastar depois.' }],
       pular: [
         '**Watchful Twins** (Hunin e Mugin): dão uma segunda Djinn Barya, que **não** dá pontos de Ascendência de novo.',
         "**The Unremembered** (esqueleto na borda do mapa): Artificer's Orb, só se estiver perto.",

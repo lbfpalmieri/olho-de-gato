@@ -23,4 +23,23 @@ function arrumar(lista) {
 const prontas = (lista) => arrumar(lista).filter((b) => b.texto);
 const achar = (lista, id) => prontas(lista).find((b) => b.id === id) || null;
 
-module.exports = { LIMITE, MAXIMO, arrumar, prontas, achar };
+// a lista em texto, uma busca por linha ("nome => texto"), pra guardar ou mandar pra alguém, e de volta
+const SEPARA = ' => ';
+const paraTexto = (lista) => prontas(lista).map((b) => `${b.nome.split(SEPARA).join(' ')}${SEPARA}${b.texto}`).join('\n');
+function deTexto(t) {
+  const out = [];
+  for (const l of String(t == null ? '' : t).split(/\r?\n/)) {
+    const linha = umaLinha(l); if (!linha) continue;
+    const i = linha.indexOf(SEPARA);
+    out.push(i > 0 ? { nome: linha.slice(0, i), texto: linha.slice(i + SEPARA.length) } : { nome: '', texto: linha });
+  }
+  return arrumar(out);
+}
+// junta as novas às que já existem: texto repetido não entra de novo
+function juntar(lista, novas) {
+  const de = arrumar(lista), tem = new Set(de.map((b) => b.texto));
+  const entram = arrumar(novas).filter((b) => b.texto && !tem.has(b.texto)).slice(0, MAXIMO - de.length);
+  return { lista: arrumar([...de, ...entram.map(({ nome, texto }) => ({ nome, texto }))]), entraram: entram.length };
+}
+
+module.exports = { LIMITE, MAXIMO, arrumar, prontas, achar, paraTexto, deTexto, juntar };

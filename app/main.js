@@ -17,15 +17,24 @@ const atualizador = require('./atualizador.js');
 const vidasMod = require('./vidas.js');
 const buscasMod = require('./buscas.js');
 const fichas = require('./ficha.js');
+const mapasMod = require('./mapas.js');
+const idioma = require('./idioma.js');
 const os = require('os');
 
 const RAIZ = path.join(__dirname, '..');
 const ICONE = path.join(RAIZ, 'icone', 'olho.png');
 const lugares = require('./lugar');
-const LARGURA = 410;
+const LARGURA = lugares.LARGURA;
 const PAGINA = 'https://github.com/lbfpalmieri/olho-de-gato/releases/latest';
 const TERMOS = 2; // versão dos termos de uso (TERMOS.md). Mudou o texto pra valer? Some 1: todo mundo vê e aceita de novo
 const TERMOS_EM = 'https://github.com/lbfpalmieri/olho-de-gato/blob/main/TERMOS.md';
+// as regras da GGG que os termos citam: a página oficial, já aberta no trecho (o navegador marca a frase; o que não souber marcar abre na seção)
+const POLITICA = 'https://www.pathofexile.com/developer/docs#policy';
+const REGRAS = {
+  geral: POLITICA,
+  leitura: `${POLITICA}:~:text=Apps%20that%20use%20information%20sourced%20from%20the%20screen`,
+  macro: `${POLITICA}:~:text=Automation%20of%20key%2Dstrokes`,
+};
 const GERADOR = 'https://poe2.re/waystone'; // site da comunidade que monta o texto da busca
 const VERSOES = 'https://api.github.com/repos/lbfpalmieri/olho-de-gato/releases/latest';
 // programas do Windows pelo caminho inteiro (nunca um "powershell.exe" que esteja em outra pasta)
@@ -69,6 +78,13 @@ const PROG = path.join(DADOS, 'progresso.json');
 
 let cfg = {};
 try { cfg = JSON.parse(fs.readFileSync(CFG, 'utf8')) || {}; } catch { cfg = {}; }
+// o modo compacto saiu na 1.5.0: agora cada quadro fecha no título. Quem usava começa com os secundários fechados
+if (cfg.compacto && !cfg.fechados) cfg.fechados = ['tabela', 'hist', 'ultimos'];
+delete cfg.compacto;
+if (cfg.teclas && cfg.teclas.compacto) { cfg.teclas.painel = cfg.teclas.painel || cfg.teclas.compacto; delete cfg.teclas.compacto; }
+// o idioma do programa: 'misto' (explicação em português, jogo em inglês), 'pt' ou 'en'
+idioma.definir(idioma.MODOS.includes(cfg.idioma) ? cfg.idioma : 'misto');
+const T = idioma.t;
 function salvarCfg() {
   if (MODO_PRINT) return;
   try { fs.writeFileSync(CFG, JSON.stringify(cfg, null, 1)); } catch {}
@@ -185,7 +201,18 @@ function iniciar() {
   const rePerso = /\] : (\S+) \(([^)]+)\) (?:is now level|chegou ao nível) \d+/;
   const reConq = /Achivement stored: (\w+)/;
 
+  // o diário de mapas sai das mesmas linhas do log
+  const diario = mapasMod.criar();
+  let diarioMudou = false;
+  const diarioAgora = () => (!leLog() ? null : { ...(diario.resumo() || {}), tem: !!diario.resumo(), desfaz: diario.desfaz() });
+  function mandarDiario() { diarioMudou = false; if (win && !win.isDestroyed()) win.webContents.send('diario', diarioAgora()); }
+  function recomecarDiario(volta) {
+    if (volta) { if (!diario.desfazer()) return; if (cfg.diarioAntes) cfg.diarioDe = cfg.diarioAntes; else delete cfg.diarioDe; } else { cfg.diarioAntes = cfg.diarioDe || 0; cfg.diarioDe = Date.now(); diario.recomecar(cfg.diarioDe); }
+    salvarCfg(); mandarDiario();
+  }
+
   function processar(l, silencioso) {
+    if (diario.linha(l)) diarioMudou = true;
     let c = reConq.exec(l);
     if (c) {
       if (!estado.conquistas.some((x) => x.id === c[1])) {
@@ -221,11 +248,16 @@ function iniciar() {
     }
   }
 
+  // O arquivo de texto que o jogo escreve sozinho (Client.txt): o programa só LÊ, pra saber a área e os mapas. As regras da
+  // GGG deixam ("Third-Party Policy", lida em 28/12), desde que a pessoa saiba: está escrito nos Ajustes, com botão pra
+  // desligar. Desligado, o arquivo não é nem aberto.
+  const leLog = () => cfg.lerLog !== false;
   function lerInicio() {
-    LOG = acharLog();
+    LOG = leLog() ? acharLog() : null;
     estado.log = LOG;
     estado.vistas = [];
     estado.conquistas = [];
+    diario.zerar();
     pos = 0; resto = '';
     if (!LOG) return;
     try {
@@ -237,11 +269,15 @@ function iniciar() {
       fs.closeSync(fd);
       pos = st.size;
       for (const l of buf.toString('utf8').split(/\r?\n/)) processar(l, true);
+      if (cfg.diarioDe) diario.desde(+cfg.diarioDe);
+      if (jogoAberto === false) diario.parar(st.mtimeMs); // jogo fechado: o relógio parou quando o log parou
     } catch {}
+    mandarDiario();
   }
 
   let procurouLog = 0;
   function lerNovo() {
+    if (!leLog()) return;
     if (!LOG) {
       if (Date.now() - procurouLog < 10000) return; // procurar em todos os discos a cada leitura pesaria
       procurouLog = Date.now();
@@ -263,22 +299,29 @@ function iniciar() {
       resto = ls.pop();
       for (const l of ls) processar(l, false);
     } catch {}
+    if (diarioMudou) mandarDiario();
   }
 
   // ---------- jogo aberto? ----------
   function checarJogo() {
-    execFile(path.join(SYS32, 'tasklist.exe'), ['/FO', 'CSV', '/NH'], { windowsHide: true, maxBuffer: 4 * 1024 * 1024 }, (e, out) => {
+    // só o jogo: pedir a lista de todos os programas gastava uns 200 ms de processador a cada 4 s
+    execFile(path.join(SYS32, 'tasklist.exe'), ['/FI', 'IMAGENAME eq PathOfExile*', '/FO', 'CSV', '/NH'], { windowsHide: true }, (e, out) => {
       const on = /PathOfExile/i.test(out || '');
       if (on !== jogoAberto) {
+        if (!on) { // o relógio do mapa para: agora, ou na última linha do log se o jogo já estava fechado
+          let fim = Date.now();
+          if (jogoAberto === null) try { fim = fs.statSync(LOG).mtimeMs; } catch {}
+          if (diario.parar(fim)) mandarDiario();
+        }
         jogoAberto = on; estado.jogo = on; enviar('jogo');
-        if (tray) tray.setToolTip(on ? 'Olho de Gato (PoE2)' : 'Olho de Gato: esperando o PoE2 abrir');
+        if (tray) tray.setToolTip(T(on ? 'Olho de Gato (PoE2)' : 'Olho de Gato: esperando o PoE2 abrir'));
         if (on) {
           jogoAbriu();
           ocrIniciar(); // só abre o leitor (sem olhar a tela), pra responder rápido quando você apertar a tecla
           // e já baixa os desenhos das moedas e runas: sem isso, o primeiro Ctrl+Shift+E no inventário demorava uns 5 s
           if (!MODO_PRINT && cfg.precos !== false) try { trabalhador().postMessage({ tipo: 'carregar' }); } catch {}
         }
-        else { pararTudo(); ocrParar(); if (nova && nova.arquivo) trancar(); }
+        else { pararTudo(); ocrParar(); preparar(); }
       }
       aplicarVisibilidade();
     });
@@ -295,7 +338,7 @@ function iniciar() {
   }
 
   function enviar(tipo) {
-    if (win && !win.isDestroyed()) win.webContents.send('estado', { tipo, ...estado });
+    if (win && !win.isDestroyed()) win.webContents.send('estado', { tipo, ...estado, semLog: !leLog() });
   }
 
   // ---------- ler a tela: SÓ quando você aperta a tecla ----------
@@ -378,7 +421,7 @@ function iniciar() {
     const ini = Date.now();
     while (ocr && !ocrPronto && Date.now() - ini < 9000) await dormir(100);
     if (!ocr || !ocrPronto) return { erro: 'o leitor de tela do Windows não abriu: aperte de novo' };
-    if (novRelogio) fecharNovidade(); // o recado da atualização não pode sair na foto
+    if (novRelogio) { novCalada = Date.now() + 25000; verNovidade(); } // as melhorias saem da foto, dão tempo de ver os preços e voltam no mesmo passo
     // os avisos do olho saem da frente antes da foto (um deles tapava as primeiras linhas da lista)
     const avisosFora = (sim) => { if (win && !win.isDestroyed()) win.webContents.send('foto', sim); };
     avisosFora(true);
@@ -426,10 +469,14 @@ function iniciar() {
   // ---------- price check ----------
   let preco = null;
   function enviarPreco(d) { if (win && !win.isDestroyed()) win.webContents.send('preco', d); }
+  // dois Ctrl+C seguidos: o preço do primeiro pode chegar depois do segundo. Ele não toma o lugar do item novo no painel:
+  // vai com "atrasado" (aviso próprio e lista dos últimos itens). Em cima da casa do inventário entra normal.
+  let pedidoPreco = 0;
   async function checarPreco(t, mouse) {
     const it = precoMod.analisar(t);
     if (AMB.OLHO_DEBUG) try { fs.appendFileSync(AMB.OLHO_DEBUG, `preco: Ctrl+C ${it ? `${it.raridade} ${it.nome}` : 'não é item'}\n`); } catch {}
     if (!it) return;
+    const pedido = ++pedidoPreco;
     mostrarAte = Math.max(mostrarAte, Date.now() + 30000);
     aplicarVisibilidade();
     const itemCurto = { nome: it.nome, base: it.base, raridade: it.raridade, pilha: it.pilha, ficha: fichas.fazer(it) };
@@ -437,10 +484,10 @@ function iniciar() {
     // com o mouse numa casa do inventário: "…" em cima dela já (o Ctrl+C pegou), o preço entra quando chegar
     if (mouse) marcarCasa(mouse, null);
     // a busca do trade espera a vez (fila) e o limite do site (cooldown): o aviso mostra quanto falta
-    const aviso = (a) => enviarPreco({ estado: 'buscando', item: itemCurto, fila: a.fila || 0, esperaAte: a.espera ? Date.now() + a.espera * 1000 : 0 });
+    const aviso = (a) => pedido === pedidoPreco && enviarPreco({ estado: 'buscando', item: itemCurto, fila: a.fila || 0, esperaAte: a.espera ? Date.now() + a.espera * 1000 : 0 });
     let r = null;
     try { r = await preco.precificar(t, { aviso }); } catch (e) { r = { item: itemCurto, erro: e.message }; }
-    if (r) enviarPreco({ estado: r.erro ? 'erro' : 'ok', ...r });
+    if (r) enviarPreco({ estado: r.erro ? 'erro' : 'ok', ...r, atrasado: pedido !== pedidoPreco });
     if (mouse) { if (r && !r.erro) marcarCasa(mouse, r); else desmarcarCasa(mouse); }
   }
   // no Electron 45 o readText do clipboard pode devolver uma Promise: aceita os dois jeitos
@@ -489,11 +536,11 @@ function iniciar() {
     areaJogo = a;
     dbg2(`area do jogo ${a.x} ${a.y} ${a.width} ${a.height}`);
     // primeira vez: o painel nasce no monitor em que o jogo está
-    if (typeof cfg.x !== 'number' && win && !win.isDestroyed() && !mover && !arrasto) { topoAberto = null; mandarModo(); }
+    if (typeof cfg.x !== 'number' && win && !win.isDestroyed() && !mover && !arrasto) mandarModo();
   }
   function achouExe(exe) {
     const c = path.join(path.dirname(exe), 'logs', 'Client.txt');
-    if (cfg.logPath || !fs.existsSync(c)) return;
+    if (cfg.logPath || !leLog() || !fs.existsSync(c)) return;
     logDoJogo = c;
     if (cfg.logAuto !== c) { cfg.logAuto = c; salvarCfg(); }
     if (LOG !== c && !AMB.OLHO_LOG) { lerInicio(); enviar('area'); }
@@ -552,39 +599,41 @@ function iniciar() {
   }
 
   // ---------- o recado da atualização ----------
-  // Um cartão grande no alto do jogo, uma vez só: aparece quando o jogo está na frente e fecha com um clique, com uma
-  // tecla do Olho de Gato ou depois de 60 s na tela. Trocou de janela, ele some e volta com o jogo.
-  const NOV_L = 720, NOV_A = 500;
-  let novWin = null, novRelogio = null, novSeg = 0;
+  // As melhorias da versão nova, um passo por vez, com imagem (novidade.html). Abre sozinha UMA vez, logo depois da
+  // atualização, com ou sem o jogo aberto; a pessoa pula quando quiser e vê de novo pelos Ajustes ou pelo olho perto do relógio.
+  // Com o jogo aberto, some quando ele sai da frente e volta com ele.
+  // NOVIDADE: mudaram os passos (app\novidade.js)? Troque o número, e cada pessoa vê os novos uma vez.
+  const NOV_L = 980, NOV_A = 640, NOVIDADE = '1.5.0-passos';
+  let novWin = null, novRelogio = null, novCalada = 0;
   function fecharNovidade() {
     if (novRelogio) { clearInterval(novRelogio); novRelogio = null; }
     if (novWin && !novWin.isDestroyed()) novWin.destroy();
     novWin = null;
-    if (!cfg.avisoRegra) { cfg.avisoRegra = true; salvarCfg(); }
+    if (cfg.novidade !== NOVIDADE) { cfg.novidade = NOVIDADE; delete cfg.avisoRegra; salvarCfg(); }
   }
   function verNovidade() {
-    const naFrente = jogoAberto === true && frenteJogo !== false && visivel && !mover && !preso();
-    if (!naFrente) { if (novWin && !novWin.isDestroyed() && novWin.isVisible()) novWin.hide(); return; }
+    const pode = Date.now() > novCalada && visivel && !mover && !preso() && !(jogoAberto === true && frenteJogo === false && novWin && !(novWin.isDestroyed() || novWin.isFocused()));
+    if (!pode) { if (novWin && !novWin.isDestroyed() && novWin.isVisible()) novWin.hide(); return; }
     if (!novWin || novWin.isDestroyed()) {
+      const c = noMeio(NOV_L, NOV_A);
       novWin = new BrowserWindow({
-        x: 0, y: 0, width: NOV_L, height: NOV_A,
-        frame: false, transparent: true, resizable: false, movable: false, alwaysOnTop: true,
-        skipTaskbar: true, focusable: false, hasShadow: false, show: false, backgroundColor: '#00000000',
+        x: c.x, y: c.y, width: c.width, height: c.height,
+        frame: false, transparent: true, resizable: false, maximizable: false, fullscreenable: false, alwaysOnTop: true,
+        focusable: jogoAberto !== true, hasShadow: false, show: false, backgroundColor: '#00000000', icon: ICONE, title: T('Olho de Gato: o que mudou'),
         webPreferences: { ...PREF_ROTULOS, partition: 'novidade' },
       });
+      encolher(novWin, c.zoom);
       novWin.setAlwaysOnTop(true, 'screen-saver');
       novWin.loadFile(path.join(__dirname, 'novidade.html'));
-      return; // aparece na próxima volta, já carregado
+      return; // aparece na próxima volta, já carregada
     }
-    if (novWin.webContents.isLoading()) return;
-    if (!novWin.isVisible()) {
-      const J = jogoPx(), e = Math.min(escalaDe(J), J.width / (NOV_L + 40), J.height / (NOV_A + 80));
-      porNoLugar(novWin, encaixar({ x: J.x + (J.width - NOV_L * e) / 2, y: J.y + 60 * e, width: NOV_L * e, height: NOV_A * e }, e));
-      novWin.showInactive(); novWin.setAlwaysOnTop(true, 'screen-saver');
-    }
-    if (++novSeg >= 60) fecharNovidade();
+    if (novWin.webContents.isLoading() || novWin.isVisible()) return;
+    const c = noMeio(NOV_L, NOV_A);
+    novWin.setBounds({ x: c.x, y: c.y, width: c.width, height: c.height });
+    novWin.showInactive(); novWin.setAlwaysOnTop(true, 'screen-saver');
   }
-  function ligarNovidade() { if (!MODO_PRINT && !cfg.avisoRegra && !novRelogio) novRelogio = setInterval(verNovidade, 1000); }
+  function comecarNovidade() { if (!novRelogio) { novRelogio = setInterval(verNovidade, 500); verNovidade(); } }
+  function ligarNovidade() { if (!MODO_PRINT && cfg.novidade !== NOVIDADE) comecarNovidade(); }
 
   // Ctrl+Shift+E: UMA foto da tela. Dela saem os preços do inventário (se estiver aberto) e os da lista da Expedição
   // (Runeshape Combinations, linhas "1x Nome"): o preço aparece AO LADO de cada linha e o mais valioso fica dourado.
@@ -850,7 +899,7 @@ function iniciar() {
     if (!r || r.fonte !== 'trade' || !r.ref || !Array.isArray(r.filtros) || !r.filtros.length) return null;
     return {
       ref: r.ref, id: r.id || null, total: r.total || 0, txt: r.estimativaTxt || null,
-      filtros: r.filtros.map((f) => ({ texto: f.texto, v: f.v, tipo: f.tipo, ativo: f.ativo !== false, min: f.min })),
+      filtros: r.filtros.map((f) => ({ texto: f.texto, v: f.v, tipo: f.tipo, tier: f.tier || null, bom: !!f.bom, noTotal: !!f.noTotal, ativo: f.ativo !== false, min: f.min })),
     };
   }
   function casaDoMouse(mouse, g) {
@@ -862,7 +911,7 @@ function iniciar() {
     const g = gradeTela();
     const c = casaDoMouse(mouse, g);
     if (!c || MODO_PRINT) return;
-    const p = r ? precoCurto(r) : { txt: '…', div: 0, pendente: true };
+    const p = r ? precoCurto(r) : { txt: '…', div: 0, pendente: true, em: Date.now() };
     if (!p) { desmarcarCasa(mouse); return; }
     // o preço demorou e as marcas já saíram da tela: não volta (o inventário pode ter fechado); ele aparece no aviso do olho
     if (r && !(invSeg && invSeg.marcas.has(c.chave))) return;
@@ -952,8 +1001,10 @@ function iniciar() {
 
   // O lugar da janela (as contas estão no lugar.js). São DOIS lugares guardados (26/12): o do olho (cfg.x, cfg.y), que só muda
   // quando a pessoa arrasta o olho, e o do painel aberto (cfg.painel), que só muda quando ela arrasta o painel. Recolheu, o
-  // olho volta pro canto dele. Sem lugar escolhido, o painel nasce no olho e sobe ou vai pro lado pra caber inteiro.
-  let posOlho = { dx: 0, dy: 0 }, painelAberto = false, topoAberto = null, altPagina = 300;
+  // olho volta pro canto dele. Sem lugar escolhido, o painel abre no centro da tela, ou no lado que a pessoa pôs nos Ajustes
+  // (cfg.lado).
+  let posOlho = { dx: 0, dy: 0 }, painelAberto = false, altPagina = 300;
+  const ladoPainel = () => (lugares.LADOS.includes(cfg.lado) ? cfg.lado : 'centro');
   function areaDaAncora(a) { return screen.getDisplayNearestPoint({ x: Math.round(a.x), y: Math.round(a.y) }).workArea; }
   // onde a pessoa deixou o painel; null = nunca arrastou, ou o monitor em que ele estava sumiu
   function lugarPainel() {
@@ -966,13 +1017,15 @@ function iniciar() {
   // o monitor do painel (o lugar dele) ou, sem lugar escolhido, o do olho
   function areaDoPainel(p, a) { return p ? areaDaAncora({ x: p.x + 100, y: p.pe ? p.y - 40 : p.y + 20 }) : areaDaAncora(a); }
   function folga() {
-    if (MODO_PRINT) { const alto = +(arg('espaco') || 1040) - 8; return { esq: 0, dir: 2000, acima: 0, abaixo: 2000, alto, suave: alto }; }
+    if (MODO_PRINT) { const alto = +(arg('espaco') || 1040) - 8; return { esq: 0, dir: 2000, acima: 0, abaixo: 2000, alto }; }
     const a = posInicial(), p = cfg.recolhido ? null : lugarPainel();
-    return lugares.folgas(areaDoPainel(p, a), a, tamanho(), p);
+    return lugares.folgas(areaDoPainel(p, a), a, tamanho(), p, ladoPainel());
   }
   function mandarModo(mais) {
-    if (win && !win.isDestroyed()) win.webContents.send('modo', { mover, compacto: !!cfg.compacto, recolhido: !!cfg.recolhido, folga: folga(), ...mais });
+    if (win && !win.isDestroyed()) win.webContents.send('modo', { mover, recolhido: !!cfg.recolhido, folga: folga(), vista: vista(), ...mais });
   }
+  // a aparência escolhida nos Ajustes: o fundo do painel (0,7 a 1) e menos animação
+  const vista = () => ({ fundo: Math.max(0.6, Math.min(1, +cfg.fundo || 0.94)), calmo: cfg.calmo === true });
   function porJanela() {
     if (!win || win.isDestroyed()) return;
     const b = win.getBounds(), t = tamanho(), alt = Math.max(60, Math.ceil(altPagina * t));
@@ -981,8 +1034,7 @@ function iniciar() {
     if (arrasto) { mudar({ ...b, height: alt }); return; }
     const a = posInicial(), p = painelAberto ? lugarPainel() : null, area = areaDoPainel(p, a);
     if (mover) { mudar({ ...b, width: Math.round(LARGURA * t), height: Math.min(alt, area.height - 8) }); return; }
-    const n = lugares.janela(area, a, t, LARGURA, altPagina, posOlho, painelAberto, topoAberto, p);
-    topoAberto = painelAberto && !p ? n.y : null;
+    const n = lugares.janela(area, a, t, LARGURA, altPagina, posOlho, painelAberto, ladoPainel(), p);
     mudar(n);
   }
   // a pessoa arrastou (antes = onde a janela estava; não saiu do lugar, não muda nada). Arrastou o painel: guarda o lugar do
@@ -994,7 +1046,7 @@ function iniciar() {
       const b = win.getBounds();
       cfg.painel = lugares.solto(screen.getDisplayMatching(b).workArea, b);
     } else { cfg.x = Math.round(x + posOlho.dx * t); cfg.y = Math.round(y + posOlho.dy * t); }
-    topoAberto = null; salvarCfg();
+    salvarCfg();
   }
 
   let lugarAntes = null;
@@ -1046,10 +1098,10 @@ function iniciar() {
   function abrirTeclas() {
     if (MODO_PRINT) return;
     if (tecWin && !tecWin.isDestroyed()) { tecWin.show(); tecWin.focus(); return; }
-    const c = lugares.caber(screen.getPrimaryDisplay().workArea, 480, 618);
+    const c = noMeio(500, 684);
     tecWin = new BrowserWindow({
-      width: c.width, height: c.height, center: true, frame: false, resizable: false, maximizable: false, fullscreenable: false,
-      show: false, backgroundColor: '#17100a', icon: ICONE, title: 'Olho de Gato: teclas de atalho',
+      x: c.x, y: c.y, width: c.width, height: c.height, frame: false, resizable: false, maximizable: false, fullscreenable: false,
+      show: false, backgroundColor: '#161314', icon: ICONE, title: T('Olho de Gato: teclas de atalho'),
       webPreferences: { ...PREF_ROTULOS, partition: 'teclas' },
     });
     encolher(tecWin, c.zoom);
@@ -1058,6 +1110,56 @@ function iniciar() {
     tecWin.once('ready-to-show', () => { if (tecWin) { tecWin.show(); tecWin.focus(); } });
     tecWin.loadFile(path.join(__dirname, 'teclas.html'));
     atualizarAtalhos();
+  }
+
+  // ---------- ajustes: tudo o que dá pra escolher, numa janela só ----------
+  let ajuWin = null;
+  function abrirAjustes() {
+    if (MODO_PRINT) return;
+    if (ajuWin && !ajuWin.isDestroyed()) { ajuWin.show(); ajuWin.focus(); return; }
+    const c = noMeio(560, 610);
+    ajuWin = new BrowserWindow({
+      x: c.x, y: c.y, width: c.width, height: c.height, frame: false, resizable: false, maximizable: false, fullscreenable: false,
+      show: false, backgroundColor: '#161314', icon: ICONE, title: T('Olho de Gato: ajustes'),
+      webPreferences: { ...PREF_ROTULOS, partition: 'ajustes' },
+    });
+    encolher(ajuWin, c.zoom);
+    ajuWin.setAlwaysOnTop(true, 'screen-saver');
+    ajuWin.on('closed', () => { ajuWin = null; });
+    ajuWin.once('ready-to-show', () => { if (ajuWin) { ajuWin.show(); ajuWin.focus(); } });
+    ajuWin.loadFile(path.join(__dirname, 'ajustes.html'));
+  }
+  function meusAjustes() {
+    const auto = !preco || !preco.ligaFixa();
+    return {
+      versao: VERSAO, idioma: idioma.modo(), tamanho: tamanho(), ...vista(), moeda: preco ? preco.moeda() : null, precos: cfg.precos !== false, lerLog: leLog(), lado: ladoPainel(),
+      liga: auto ? null : preco.liga(), ligaAuto: auto && preco ? preco.liga() || '' : '', ligas,
+      log: LOG ? path.dirname(LOG) : '', perigos: (Array.isArray(cfg.perigos) ? cfg.perigos : []).length, foraDoCanto: typeof cfg.x === 'number', solto: !!cfg.painel, teclas: carasTeclas(),
+    };
+  }
+  async function ajustar(campo, v) {
+    if (campo === 'tamanho' && [0.85, 1, 1.25, 1.5].includes(+v)) trocarTamanho(+v);
+    else if (campo === 'fundo' && isFinite(+v)) { cfg.fundo = Math.max(0.6, Math.min(1, +v)); salvarCfg(); mandarModo(); }
+    else if (campo === 'calmo') { cfg.calmo = !!v; salvarCfg(); mandarModo(); }
+    else if (campo === 'idioma') trocarIdioma(v);
+    else if (campo === 'moeda' && [null, 'divine', 'chaos', 'exalted'].includes(v)) trocarMoeda(v);
+    else if (campo === 'liga') await trocarLiga(ligas.includes(v) ? v : null);
+    else if (campo === 'precos') { cfg.precos = !!v; salvarCfg(); montarMenu(); if (win && !win.isDestroyed()) win.webContents.send('precos-ligado', cfg.precos); }
+    else if (campo === 'lerLog') { cfg.lerLog = !!v; salvarCfg(); lerInicio(); mandarDiario(); enviar('area'); }
+    else if (campo === 'lado' && lugares.LADOS.includes(v)) trocarLado(v);
+    else if (campo === 'fechados') { cfg.fechados = (Array.isArray(v) ? v : []).filter((x) => /^[a-z]{3,12}$/.test(x)).slice(0, 20); salvarCfg(); }
+    else if (campo === 'perigos') { cfg.perigos = []; salvarCfg(); mandarPerigos(); }
+    else if (campo === 'canto') voltarProCanto();
+    else if (campo === 'log') await escolherLog(ajuWin);
+    return meusAjustes();
+  }
+  // os mods de mapa que VOCÊ marcou como perigosos (clicando neles no painel). Só o texto do mod, sem número
+  function mandarPerigos() { if (win && !win.isDestroyed()) win.webContents.send('perigos', cfg.perigos || []); }
+  function marcarPerigo(k, sim) {
+    k = String(k || '').slice(0, 200); if (!k) return;
+    const l = (Array.isArray(cfg.perigos) ? cfg.perigos : []).filter((x) => x !== k);
+    if (sim) l.push(k);
+    cfg.perigos = l.slice(-120); salvarCfg(); mandarPerigos();
   }
 
   // ---------- buscas salvas (regex da caixa de procurar do baú e da loja) ----------
@@ -1070,10 +1172,10 @@ function iniciar() {
   function abrirBuscas() {
     if (MODO_PRINT) return;
     if (buscaWin && !buscaWin.isDestroyed()) { buscaWin.show(); buscaWin.focus(); return; }
-    const c = lugares.caber(screen.getPrimaryDisplay().workArea, 620, 560);
+    const c = noMeio(660, 620);
     buscaWin = new BrowserWindow({
-      width: c.width, height: c.height, center: true, frame: false, resizable: false, maximizable: false, fullscreenable: false,
-      show: false, backgroundColor: '#17100a', icon: ICONE, title: 'Olho de Gato: buscas salvas',
+      x: c.x, y: c.y, width: c.width, height: c.height, frame: false, resizable: false, maximizable: false, fullscreenable: false,
+      show: false, backgroundColor: '#161314', icon: ICONE, title: T('Olho de Gato: buscas salvas'),
       webPreferences: { ...PREF_ROTULOS, partition: 'buscas' },
     });
     encolher(buscaWin, c.zoom);
@@ -1168,7 +1270,6 @@ function iniciar() {
   function aplicarTamanho() {
     if (!win || win.isDestroyed()) return;
     win.webContents.setZoomFactor(tamanho());
-    topoAberto = null;
     porJanela();
   }
   function trocarTamanho(v) {
@@ -1202,23 +1303,28 @@ function iniciar() {
   }
 
   // ---------- versão nova ----------
-  // Pergunta ao GitHub qual é a última versão. Tem uma mais nova? Aparece o cartão com o botão "Atualizar agora", e o
-  // Olho de Gato fica trancado (sem painel, sem teclas, sem preço) até atualizar. Pra não atrapalhar ninguém no meio de
-  // uma luta, só tranca quando o programa abre, quando o jogo abre ou quando o jogo fecha; com o jogo rolando, só avisa.
+  // Pergunta ao GitHub qual é a última versão. Tem uma mais nova? Ele baixa sozinho, quieto, com tudo funcionando. Só
+  // quando o arquivo já está aqui e conferido aparece o cartão "Reabrir agora", e o Olho de Gato fica trancado (sem painel,
+  // sem teclas, sem preço) até reabrir. Pra não atrapalhar ninguém no meio de uma luta, só baixa e só tranca quando o
+  // programa abre, quando o jogo abre ou com o jogo fechado; com o jogo rolando, no máximo avisa que já está pronta.
+  // Não conseguiu baixar sozinho: o cartão vem com o botão "Atualizar agora", que baixa e mostra o que deu errado.
   // Não conseguiu perguntar (sem internet, GitHub fora do ar) ou a versão nova veio incompleta: não tranca.
   const VERSOES_EM = AMB.OLHO_VERSOES || VERSOES;
   const VE_VERSAO = !MODO_PRINT && (app.isPackaged || !!AMB.OLHO_VERSOES);
   const PASTA_ATU = path.join(DADOS, 'atualizacao');
   let nova = null, trancado = false, baixando = false, atuWin = null;
   let atuFase = { fase: 'pronto' }; // o que o cartão está mostrando
+  let tarefa = null, andou = 0; // o download em andamento (um por vez) e quanto dele já veio
+  let pronta = null, falhas = 0, avisada = ''; // versão já baixada e conferida; vezes que não deu pra baixar sozinho; último aviso
+  const livre = () => jogoAberto !== true || Date.now() - momento < 45000; // não tem luta pra atrapalhar
   let momento = Date.now(), ultimaVez = 0; // hora em que o programa (ou o jogo) abriu; última pergunta que deu certo
   function jogoAbriu() {
     momento = Date.now();
     if (VE_VERSAO && Date.now() - ultimaVez > 600000) verVersao();
-    else if (nova && nova.arquivo) trancar();
+    else preparar();
   }
   async function verVersao() { // true = o GitHub respondeu
-    if (baixando) return true;
+    if (baixando || tarefa) return true;
     let j;
     try {
       const r = await net.fetch(VERSOES_EM, { headers: { 'User-Agent': 'OlhoDeGato', Accept: 'application/vnd.github+json' }, cache: 'no-store' });
@@ -1227,16 +1333,67 @@ function iniciar() {
     } catch { return false; }
     ultimaVez = Date.now();
     const n = atualizador.lerVersao(j, { atual: VERSAO, portatil: !!PORTATIL, base: AMB.OLHO_BAIXAR || atualizador.BASE });
-    if (!n || baixando) return true;
-    const jaSabia = !!nova && nova.versao === n.versao && !!nova.arquivo === !!n.arquivo;
+    if (baixando || tarefa) return true;
+    if (!n) { desistir(); return true; }
+    const antes = nova;
     nova = n;
+    if (!antes || antes.versao !== n.versao) falhas = 0;
+    if (antes && antes.versao !== n.versao) mudarFase({ fase: 'pronto' }); // saiu outra por cima da que esperava
     montarMenu();
-    if (n.arquivo && (jogoAberto !== true || Date.now() - momento < 45000)) { trancar(); return true; }
-    if (jaSabia || trancado) return true;
+    if (n.arquivo) preparar(); else if (!trancado) avisarVersao('', 'Pra atualizar: botão direito no olho perto do relógio.', 25000);
+    return true;
+  }
+  // baixa e confere, uma vez só: o download quieto e o botão do cartão usam o mesmo. Já está aqui inteiro? Não baixa de novo.
+  function pegarNova() {
+    if (tarefa) return tarefa;
+    const n = nova, destino = path.join(PASTA_ATU, n.arquivo.nome);
+    let ultimo = 0;
+    andou = 0;
+    tarefa = (async () => {
+      if (!await atualizador.confere(destino, n.arquivo)) {
+        pronta = null;
+        await atualizador.baixar({ fetch: (u, o) => net.fetch(u, o), arquivo: n.arquivo, destino,
+          aoAndar: (feito, total) => { andou = feito; const t = Date.now(); if (baixando && (t - ultimo > 150 || feito === total)) { ultimo = t; mudarFase({ fase: 'baixando', feito, total }); } } });
+      }
+      pronta = n.versao;
+      if (cfg.baixada !== n.versao) { cfg.baixada = n.versao; salvarCfg(); }
+      montarMenu();
+      return destino;
+    })().finally(() => { tarefa = null; });
+    return tarefa;
+  }
+  // deixa a versão nova pronta sem ninguém esperar, e então pede pra reabrir
+  async function preparar() {
+    const n = nova;
+    if (!n || !n.arquivo || baixando || tarefa) return;
+    if (pronta !== n.versao && falhas < 2) {
+      if (!livre()) return; // jogando: não gasta a internet do jogo. Quando ele fechar, baixa
+      try { await pegarNova(); } catch { falhas++; if (!baixando) setTimeout(preparar, falhas < 2 ? 60000 : 0); return; }
+      if (baixando || saindo) return;
+    }
+    const jaTem = pronta === n.versao;
+    if (jaTem && atuFase.fase !== 'erro') mudarFase({ fase: 'baixada' });
+    if (livre()) trancar();
+    else if (jaTem) avisarVersao('Ela já está baixada.', 'Quando fechar o jogo, é só reabrir o Olho de Gato.', 15000);
+    else avisarVersao('', 'Pra atualizar: botão direito no olho perto do relógio.', 25000);
+  }
+  function avisarVersao(meio, fim, ms) { // uma vez por versão e por assunto
+    const chave = `${nova.versao} ${fim}`;
+    if (avisada === chave) return;
+    avisada = chave;
     mostrarAte = Math.max(mostrarAte, Date.now() + 30000);
     aplicarVisibilidade();
-    avisar(`Saiu a versão ${n.versao} do Olho de Gato.${n.motivo ? ` ${n.motivo}` : ''} Pra atualizar: botão direito no olho perto do relógio.`, 25000);
-    return true;
+    avisar([T(`Saiu a versão ${nova.versao} do Olho de Gato.`), nova.motivo.replace(/([^.!?…])$/, '$1.'), T(meio), T(fim)].filter(Boolean).join(' '), ms);
+  }
+  // a versão nova saiu do ar (retirada por algum problema): quem ainda não atualizou não atualiza mais pra ela
+  function desistir() {
+    if (!nova && !cfg.baixada) return;
+    nova = null; pronta = null; atuFase = { fase: 'pronto' };
+    if (cfg.baixada) { delete cfg.baixada; salvarCfg(); }
+    atualizador.limparSobras([path.join(PASTA_ATU, PORTATIL ? atualizador.NOMES.portatil : atualizador.NOMES.instalado)]);
+    if (trancado) { trancado = false; if (atuWin && !atuWin.isDestroyed()) atuWin.destroy(); atuWin = null; if (semAceite()) verTermos(); }
+    aplicarVisibilidade();
+    montarMenu();
   }
   async function primeiraVersao() { // logo ao abrir; sem internet, tenta mais algumas vezes
     for (const s of [0, 5, 20, 60, 300]) { await new Promise((r) => setTimeout(r, s * 1000)); if (saindo || await verVersao()) return; }
@@ -1251,7 +1408,7 @@ function iniciar() {
   function verTermos() {
     if (!semAceite() || trancado) return;
     if (termosWin && !termosWin.isDestroyed()) { mostrarCartao(termosWin); return; }
-    termosWin = abrirCartao({ pagina: 'termos.html', titulo: 'Olho de Gato: termos de uso', larg: 640, alt: 750, aoFechar: (w) => { if (termosWin === w) termosWin = null; } });
+    termosWin = abrirCartao({ pagina: 'termos.html', titulo: 'Olho de Gato: termos de uso', larg: 640, alt: 812, aoFechar: (w) => { if (termosWin === w) termosWin = null; } });
   }
   function fecharTermos() { if (termosWin && !termosWin.isDestroyed()) termosWin.destroy(); termosWin = null; }
   function aceitarTermos() {
@@ -1271,7 +1428,7 @@ function iniciar() {
       trancado = true;
       if (mover) travar(false);
       pararTudo();
-      if (tecWin && !tecWin.isDestroyed()) tecWin.close();
+      for (const w of [tecWin, buscaWin, ajuWin]) if (w && !w.isDestroyed()) w.close();
       fecharTermos();
       aplicarVisibilidade();
       montarMenu();
@@ -1285,17 +1442,28 @@ function iniciar() {
     if (atuWin && !atuWin.isDestroyed()) { mostrarCartao(atuWin); return; }
     atuWin = abrirCartao({ pagina: 'atualizar.html', titulo: 'Olho de Gato: versão nova', larg: 600, alt: 440, aoFechar: (w) => { if (atuWin === w) atuWin = null; } });
   }
+  // um link clicado numa janela do programa: ela deixa o navegador passar na frente, e volta pra cima quando a pessoa clica nela
+  function abrirFora(e, url) {
+    const w = BrowserWindow.fromWebContents(e.sender);
+    if (w && !w.isDestroyed()) { w.setAlwaysOnTop(false); w.once('focus', () => { if (!w.isDestroyed()) w.setAlwaysOnTop(true, 'screen-saver'); }); }
+    shell.openExternal(url).catch(() => {});
+  }
   // os dois cartões que trancam o programa (versão nova e termos): no meio do monitor do jogo, ou do principal com o jogo fechado
   function mostrarCartao(w) { if (w.isDestroyed()) return; if (w.isMinimized()) w.restore(); w.showInactive(); w.setAlwaysOnTop(true, 'screen-saver'); }
   // tela pequena (ou com o Windows ampliado): a janela de tamanho fixo encolhe inteira, em vez de sair cortada
   function encolher(w, zoom) { if (zoom < 1) w.webContents.on('dom-ready', () => { w.webContents.insertCSS(`html { zoom: ${zoom}; }`).catch(() => {}); }); }
-  function abrirCartao({ pagina, titulo, larg: largN, alt: altN, aoFechar }) {
+  // o tamanho e o lugar de uma janela do programa: no meio do monitor do jogo (ou do principal, com ele fechado)
+  function noMeio(larg, alt) {
     const d = (jogoAberto && areaJogo ? screen.getDisplayMatching(screen.screenToDipRect(null, areaJogo)) : screen.getPrimaryDisplay()).workArea;
-    const { zoom, width: larg, height: alt } = lugares.caber(d, largN, altN);
+    const c = lugares.caber(d, larg, alt);
+    return { ...c, x: Math.round(d.x + (d.width - c.width) / 2), y: Math.round(d.y + Math.max(4, (d.height - c.height) * 0.4)) };
+  }
+  function abrirCartao({ pagina, titulo, larg: largN, alt: altN, aoFechar }) {
+    const { zoom, width: larg, height: alt, x, y } = noMeio(largN, altN);
     const w = new BrowserWindow({
-      x: Math.round(d.x + (d.width - larg) / 2), y: Math.round(d.y + Math.max(4, (d.height - alt) * 0.4)), width: larg, height: alt,
+      x, y, width: larg, height: alt,
       frame: false, transparent: true, resizable: false, maximizable: false, fullscreenable: false, alwaysOnTop: true,
-      hasShadow: false, show: false, backgroundColor: '#00000000', icon: ICONE, title: titulo,
+      hasShadow: false, show: false, backgroundColor: '#00000000', icon: ICONE, title: T(titulo),
       webPreferences: { ...PREF_ROTULOS, partition: 'atualizar', backgroundThrottling: false },
     });
     encolher(w, zoom);
@@ -1308,14 +1476,12 @@ function iniciar() {
   async function atualizarAgora() {
     if (baixando || !nova || !nova.arquivo) return;
     baixando = true;
-    const n = nova, total = n.arquivo.tamanho;
-    let ultimo = 0;
+    const n = nova;
     try {
-      mudarFase({ fase: 'baixando', feito: 0, total });
-      const destino = PORTATIL ? atualizador.nomeProvisorio(PORTATIL) : path.join(PASTA_ATU, n.arquivo.nome);
-      await atualizador.baixar({ fetch: (u, o) => net.fetch(u, o), arquivo: n.arquivo, destino,
-        aoAndar: (feito) => { const t = Date.now(); if (t - ultimo > 150 || feito === total) { ultimo = t; mudarFase({ fase: 'baixando', feito, total }); } } });
+      mudarFase(pronta === n.versao ? { fase: 'instalando' } : { fase: 'baixando', feito: tarefa ? andou : 0, total: n.arquivo.tamanho });
+      let destino = await pegarNova(); // já baixada: só confere de novo
       mudarFase({ fase: 'instalando' });
+      if (PORTATIL) destino = await atualizador.copiar(destino, atualizador.nomeProvisorio(PORTATIL), n.arquivo);
       await new Promise((r) => setTimeout(r, 1200)); // dá tempo de ler
       cfg.atualizando = n.versao;
       if (PORTATIL && !atualizador.ehProvisorio(PORTATIL)) cfg.portatil = path.basename(PORTATIL); // o nome que a pessoa usa
@@ -1346,9 +1512,11 @@ function iniciar() {
       if (!atualizador.porNoLugar(PORTATIL, path.join(path.dirname(PORTATIL), path.basename(cfg.portatil || atualizador.NOMES.portatil))) && vez < 20) setTimeout(() => trocar(vez + 1), 5000);
     };
     if (PORTATIL && atualizador.ehProvisorio(PORTATIL)) setTimeout(() => trocar(1), 6000);
-    const sobras = [path.join(PASTA_ATU, atualizador.NOMES.instalado)];
+    if (cfg.baixada && !atualizador.maior(cfg.baixada, VERSAO)) { delete cfg.baixada; salvarCfg(); }
+    const sobras = Object.values(atualizador.NOMES).flatMap((x) => [path.join(PASTA_ATU, x), path.join(PASTA_ATU, `${x}.parte`)]);
     if (PORTATIL) for (const p of atualizador.PROVISORIOS) if (p !== path.basename(PORTATIL)) sobras.push(path.join(path.dirname(PORTATIL), p));
-    const limpar = (vez) => { if (!baixando && !atualizador.limparSobras(sobras) && vez < 5) setTimeout(() => limpar(vez + 1), 30000); };
+    // a versão que já está baixada e esperando pra abrir não é sobra
+    const limpar = (vez) => { if (!baixando && !tarefa && !cfg.baixada && !atualizador.limparSobras(sobras) && vez < 5) setTimeout(() => limpar(vez + 1), 30000); };
     setTimeout(() => limpar(1), 10000); // o instalador ainda pode estar fechando
   }
 
@@ -1358,12 +1526,6 @@ function iniciar() {
     visivel = !visivel;
     if (visivel) mostrarAte = Date.now() + 30000;
     aplicarVisibilidade();
-    montarMenu();
-  }
-
-  function alternarCompacto() {
-    cfg.compacto = !cfg.compacto; salvarCfg();
-    mandarModo();
     montarMenu();
   }
 
@@ -1402,30 +1564,51 @@ function iniciar() {
     mandarModo();
   }
 
-  // as duas funções do painel: "Atos" (campanha) e "Preços" (price check)
+  // as três funções do painel: "Atos" (campanha), "Mapas" (diário do endgame) e "Preços" (price check)
   function trocarAba(a) {
-    cfg.aba = a === 'precos' ? 'precos' : 'atos';
+    cfg.aba = ['mapas', 'precos'].includes(a) ? a : 'atos';
     if (cfg.recolhido) cfg.recolhido = false;
     salvarCfg();
-    topoAberto = null;
     mandarModo({ aba: cfg.aba });
     montarMenu();
   }
 
-  function escolherLog() {
-    const r = dialog.showOpenDialogSync({
-      title: 'Onde está o Client.txt do Path of Exile 2? (pasta do jogo > logs)',
+  // ---------- o idioma ----------
+  const IDIOMAS = [['Híbrido', 'misto'], ['Português', 'pt'], ['English', 'en']];
+  async function trocarIdioma(m) {
+    if (!idioma.MODOS.includes(m)) return;
+    cfg.idioma = m; salvarCfg(); idioma.definir(m); montarMenu();
+    if (tray) tray.setToolTip(T('Olho de Gato (PoE2)'));
+    const mandar = (dados) => { for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('idioma', { modo: m, ...dados }); };
+    mandar();
+    if (m !== 'pt') return;
+    const d = await nomesPt(); // os nomes do jogo em português chegam depois: a troca não espera a internet
+    if (d && idioma.modo() === 'pt') mandar(d);
+  }
+  const nomesPt = () => (preco ? preco.nomesPt().catch(() => null) : null);
+
+  // o olho volta pro canto dele e o painel, pro lugar escolhido nos Ajustes
+  function voltarProCanto() { delete cfg.x; delete cfg.y; delete cfg.painel; salvarCfg(); aplicarVisibilidade(); mandarModo(); }
+  // esquerda, centro ou direita: escolheu de novo, esquece onde o painel tinha sido solto
+  function trocarLado(v) { cfg.lado = v; delete cfg.painel; salvarCfg(); mandarModo(); montarMenu(); }
+
+  async function escolherLog(dona) { // sem travar: com a versão "Sync", o programa inteiro parava enquanto a caixa ficava aberta
+    const { filePaths: r } = await dialog.showOpenDialog(...(dona && dona.isDestroyed && !dona.isDestroyed() ? [dona] : []), {
+      title: T('Onde está o Client.txt do Path of Exile 2? (pasta do jogo > logs)'),
       filters: [{ name: 'Client.txt', extensions: ['txt'] }],
       properties: ['openFile'],
     });
-    if (r && r[0]) { cfg.logPath = r[0]; salvarCfg(); lerInicio(); enviar('area'); }
+    if (r && r[0]) { cfg.logPath = r[0]; delete cfg.lerLog; salvarCfg(); lerInicio(); enviar('area'); }
   }
 
+  // o menu da bandeja é escrito em português; aqui cada linha vai pro idioma escolhido
+  const linhaDoMenu = (i) => ({ ...i, ...(i.label ? { label: T(i.label) } : {}), ...(i.submenu ? { submenu: i.submenu.map(linhaDoMenu) } : {}) });
+  const menuDe = (linhas) => Menu.buildFromTemplate(linhas.map(linhaDoMenu));
   function montarMenu() {
     if (!tray) return;
-    const daVersao = !nova ? [] : nova.arquivo ? [{ label: `Atualizar agora (${nova.versao})`, click: () => { trancar(); atualizarAgora(); } }] : [{ label: `Baixar a versão nova (${nova.versao})…`, click: () => shell.openExternal(PAGINA) }];
+    const daVersao = !nova ? [] : nova.arquivo ? [{ label: pronta === nova.versao ? `Reabrir na versão nova (${nova.versao})` : `Atualizar agora (${nova.versao})`, click: () => { trancar(); atualizarAgora(); } }] : [{ label: `Baixar a versão nova (${nova.versao})…`, click: () => shell.openExternal(PAGINA) }];
     if (trancado) {
-      tray.setContextMenu(Menu.buildFromTemplate([
+      tray.setContextMenu(menuDe([
         ...daVersao,
         { label: 'Baixar pela página…', click: () => shell.openExternal(PAGINA) },
         { type: 'separator' },
@@ -1435,7 +1618,7 @@ function iniciar() {
       return;
     }
     if (semAceite()) {
-      tray.setContextMenu(Menu.buildFromTemplate([
+      tray.setContextMenu(menuDe([
         { label: 'Ver os termos de uso', click: verTermos },
         { label: `Olho de Gato ${VERSAO}`, enabled: false },
         { type: 'separator' },
@@ -1444,20 +1627,24 @@ function iniciar() {
       return;
     }
     const tc = carasTeclas(), tam = tamanho(), auto = !preco || !preco.ligaFixa();
-    tray.setContextMenu(Menu.buildFromTemplate([
+    tray.setContextMenu(menuDe([
       ...daVersao, ...(daVersao.length ? [{ type: 'separator' }] : []),
       { label: visivel ? `Esconder  (${tc.mostrar})` : `Mostrar  (${tc.mostrar})`, click: alternarVisivel },
       { label: mover ? `Travar no lugar  (${tc.mover})` : `Mover a janela  (${tc.mover})`, click: () => travar(!mover) },
-      { label: cfg.compacto ? `Modo completo  (${tc.compacto})` : `Modo compacto  (${tc.compacto})`, click: alternarCompacto },
-      { label: cfg.recolhido ? 'Abrir o painel' : 'Recolher no olho', click: () => alternarRecolhido() },
-      { label: 'Price check (Ctrl+C em cima do item)', type: 'checkbox', checked: cfg.precos !== false, click: (i) => { cfg.precos = i.checked; salvarCfg(); } },
-      { label: cfg.aba === 'precos' ? 'Mostrar a aba Atos' : 'Mostrar a aba Preços', click: () => trocarAba(cfg.aba === 'precos' ? 'atos' : 'precos') },
+      { label: `${cfg.recolhido ? 'Abrir o painel' : 'Recolher no olho'}  (${tc.painel})`, click: () => alternarRecolhido() },
+      { label: 'Price check (Ctrl+C em cima do item)', type: 'checkbox', checked: cfg.precos !== false, click: (i) => ajustar('precos', i.checked) },
+      { label: 'Mostrar a aba', submenu: [['Atos', 'atos'], ['Mapas', 'mapas'], ['Preços', 'precos']].map(([label, a]) => ({ label, type: 'radio', checked: (cfg.aba || 'atos') === a, click: () => trocarAba(a) })) },
       { type: 'separator' },
       { label: `No jogo, ${tc.precos}: preços da Expedição, do Ritual e do inventário`, enabled: false },
       { label: `No jogo, ${tc.missoes}: ler as missões`, enabled: false },
+      { label: 'Ajustes…', click: abrirAjustes },
       { label: 'Buscas salvas (regex)…', click: abrirBuscas },
       { label: 'Trocar as teclas de atalho…', click: abrirTeclas },
+      { label: 'Ver o que mudou', click: comecarNovidade },
+      { label: 'Ler os termos completos', click: () => shell.openExternal(TERMOS_EM) },
       { type: 'separator' },
+      { label: idioma.modo() === 'en' ? 'Language' : 'Idioma / Language', submenu: IDIOMAS.map(([label, m]) => ({ label, type: 'radio', checked: idioma.modo() === m, click: () => trocarIdioma(m) })) },
+      { label: 'O painel abre', submenu: [['Na esquerda', 'esq'], ['No centro', 'centro'], ['Na direita', 'dir']].map(([label, v]) => ({ label, type: 'radio', checked: ladoPainel() === v, click: () => trocarLado(v) })) },
       { label: 'Tamanho do painel', submenu: [['Pequeno', 0.85], ['Normal', 1], ['Grande', 1.25], ['Muito grande', 1.5]].map(([label, v]) => ({ label, type: 'radio', checked: Math.abs(tam - v) < 0.01, click: () => trocarTamanho(v) })) },
       { label: 'Moeda dos preços', submenu: [['Automática (divine e exalted)', null], ['Divine', 'divine'], ['Chaos', 'chaos'], ['Exalted', 'exalted']].map(([label, m]) => (
         { label, type: 'radio', checked: (preco ? preco.moeda() : null) === m, click: () => trocarMoeda(m) })) },
@@ -1465,8 +1652,8 @@ function iniciar() {
         { label: `Automática${auto && preco && preco.liga() ? ` (${preco.liga()})` : ''}`, type: 'radio', checked: auto, click: () => trocarLiga(null) },
         ...ligas.map((l) => ({ label: l.replace(/&/g, '&&'), type: 'radio', checked: !auto && preco.liga() === l, click: () => trocarLiga(l) })),
       ] },
-      { label: 'Escolher o Client.txt do jogo…', click: escolherLog },
-      { label: 'Voltar a janela pro canto', click: () => { delete cfg.x; delete cfg.y; delete cfg.painel; salvarCfg(); topoAberto = null; aplicarVisibilidade(); mandarModo(); } },
+      { label: 'Escolher o Client.txt do jogo…', click: () => escolherLog() },
+      { label: 'Voltar o olho pro canto', click: voltarProCanto },
       { type: 'separator' },
       { label: `Olho de Gato ${VERSAO}`, enabled: false },
       { label: 'Fechar o Olho de Gato', click: () => app.quit() },
@@ -1518,12 +1705,20 @@ function iniciar() {
     });
     ipcMain.handle('inicio', () => {
       const primeira = !MODO_PRINT && !cfg.jaAbriu; // boas-vindas com o passo a passo, só na primeira vez
-      ligarNovidade(); // o recado da atualização, uma vez, quando o jogo estiver na frente
-      if (primeira) { cfg.jaAbriu = true; salvarCfg(); mostrarAte = Date.now() + 90000; } // com o jogo fechado, dá tempo de ler
-      return { ...estado, primeira, mover, compacto: !!cfg.compacto, recolhido: !MODO_PRINT && !!cfg.recolhido, print: !!MODO_PRINT, folga: folga(), aba: MODO_PRINT ? abaDoTeste() : cfg.aba || 'atos', categorias: preco.categorias(), teclas: carasTeclas(), precos: cfg.precos !== false, buscas: buscasMod.prontas(cfg.buscas), equipados: meusItens() };
+      if (!primeira) ligarNovidade(); // o recado da atualização, uma vez, quando o jogo estiver na frente
+      if (primeira) { cfg.jaAbriu = true; cfg.novidade = NOVIDADE; salvarCfg(); mostrarAte = Date.now() + 90000; } // com o jogo fechado, dá tempo de ler
+      return { ...estado, semLog: !leLog(), primeira, mover, fechados: Array.isArray(cfg.fechados) ? cfg.fechados : [], recolhido: !MODO_PRINT && !!cfg.recolhido, print: !!MODO_PRINT, folga: folga(), aba: MODO_PRINT ? abaDoTeste() : cfg.aba || 'atos', categorias: preco.categorias(), teclas: carasTeclas(), precos: cfg.precos !== false, buscas: buscasMod.prontas(cfg.buscas), equipados: meusItens(), vista: vista(), diario: diarioAgora(), perigos: cfg.perigos || [], versao: VERSAO };
     });
     ipcMain.handle('buscas', minhasBuscas);
     ipcMain.handle('salvar-buscas', (_e, l) => { cfg.buscas = buscasMod.arrumar(l); salvarCfg(); mandarBuscas(); return minhasBuscas(); });
+    ipcMain.handle('buscas-copiar', () => { const t = buscasMod.paraTexto(cfg.buscas); if (t) clipboard.writeText(t); return t ? t.split('\n').length : 0; });
+    ipcMain.handle('buscas-colar', (_e, t) => { const r = buscasMod.juntar(cfg.buscas, buscasMod.deTexto(String(t || '').slice(0, 40000))); if (r.entraram) { cfg.buscas = r.lista; salvarCfg(); mandarBuscas(); } return { ...minhasBuscas(), entraram: r.entraram }; });
+    ipcMain.on('idioma', (e) => { e.returnValue = { modo: idioma.modo() }; });
+    ipcMain.handle('nomes-pt', nomesPt);
+    ipcMain.handle('ajustes', meusAjustes);
+    ipcMain.handle('ajustar', (_e, campo, v) => ajustar(String(campo || ''), v));
+    ipcMain.on('fechar-ajustes', () => { if (ajuWin && !ajuWin.isDestroyed()) ajuWin.close(); });
+    ipcMain.on('perigo', (_e, k, sim) => marcarPerigo(k, !!sim));
     ipcMain.on('fechar-buscas', () => { if (buscaWin && !buscaWin.isDestroyed()) buscaWin.close(); });
     ipcMain.on('abrir-gerador', () => shell.openExternal(GERADOR));
     ipcMain.handle('equipar', (_e, classe, f) => equipar(classe, f));
@@ -1536,7 +1731,9 @@ function iniciar() {
     ipcMain.on('atualizar-pagina', () => shell.openExternal(PAGINA));
     ipcMain.on('fechar-programa', () => app.quit());
     ipcMain.on('aceitar-termos', aceitarTermos);
-    ipcMain.on('ler-termos', () => shell.openExternal(TERMOS_EM));
+    ipcMain.on('ler-termos', (e) => abrirFora(e, TERMOS_EM));
+    ipcMain.on('ver-regra', (e, qual) => { if (Object.hasOwn(REGRAS, String(qual))) abrirFora(e, REGRAS[qual]); });
+    ipcMain.on('ver-novidades', () => { if (ajuWin && !ajuWin.isDestroyed()) ajuWin.close(); comecarNovidade(); });
     ipcMain.handle('teclas', listaTeclas);
     ipcMain.handle('trocar-tecla', (_e, id, nova) => trocarTecla(String(id || ''), String(nova || '')));
     ipcMain.on('fechar-teclas', () => { if (tecWin && !tecWin.isDestroyed()) tecWin.close(); });
@@ -1548,7 +1745,14 @@ function iniciar() {
       const aviso = (a) => { if (win && !win.isDestroyed()) win.webContents.send('rebuscar-espera', a.espera ? { esperaAte: Date.now() + a.espera * 1000 } : { fila: a.fila || 0 }); };
       const v = visita;
       if (v) v.espera++;
-      try { return await preco.rebuscar(+ref, lista, aviso); } catch (e) { return { erro: e.message, calma: !!e.calma }; } finally { if (v) v.espera--; }
+      try { return await preco.rebuscar(+ref, lista, aviso); } catch (e) { return { erro: preco.explicar(e), calma: !!e.calma }; } finally { if (v) v.espera--; }
+    });
+
+    // "mais anúncios" na lista do painel: os 10 seguintes da mesma busca
+    ipcMain.handle('mais-anuncios', async (_e, ref) => {
+      const v = visita;
+      if (v) v.espera++;
+      try { return await preco.maisAnuncios(+ref); } catch (e) { return { erro: preco.explicar(e) }; } finally { if (v) v.espera--; }
     });
 
     // OLHO_DEBUG=<arquivo>: grava o que o painel faz (cliques, mouse) pra achar defeito
@@ -1576,7 +1780,7 @@ function iniciar() {
       const lista = (Array.isArray(ajustes) ? ajustes : []).slice(0, 40).map((a) => ({ ativo: !!(a && a.ativo), min: a && typeof a.min === 'number' && isFinite(a.min) ? a.min : null }));
       const aviso = (a) => { if (invWin && !invWin.isDestroyed()) invWin.webContents.send('rebuscar-espera', a.espera ? { esperaAte: Date.now() + a.espera * 1000 } : { fila: a.fila || 0 }); };
       let r;
-      try { r = await preco.rebuscar(m.aj.ref, lista, aviso); } catch (e) { return { erro: e.message }; }
+      try { r = await preco.rebuscar(m.aj.ref, lista, aviso); } catch (e) { return { erro: preco.explicar(e) }; }
       mostrarAte = Math.max(mostrarAte, Date.now() + 30000);
       aplicarVisibilidade();
       enviarPreco({ estado: 'ok', ...r });
@@ -1605,15 +1809,18 @@ function iniciar() {
     });
     ipcMain.on('botao', (_e, b) => {
       b = String(b || '');
-      if (b === 'compacto') alternarCompacto();
-      else if (b === 'recolher') alternarRecolhido(true);
+      if (b === 'recolher') alternarRecolhido(true);
       else if (b === 'abrir') alternarRecolhido(false);
-      else if (b === 'aba:atos' || b === 'aba:precos') { const doIcone = cfg.recolhido; trocarAba(b.slice(4)); if (doIcone && b === 'aba:precos') comecarVisita(); else fimVisita(); }
-      else if (b === 'abrir:atos' || b === 'abrir:precos') { fimVisita(); trocarAba(b.slice(6)); } // pelo menu do olho: fica aberto até recolher
+      else if (/^aba:(atos|mapas|precos)$/.test(b)) { const doIcone = cfg.recolhido; trocarAba(b.slice(4)); if (doIcone && b === 'aba:precos') comecarVisita(); else fimVisita(); }
+      else if (/^abrir:(atos|mapas|precos)$/.test(b)) { fimVisita(); trocarAba(b.slice(6)); } // pelo menu do olho: fica aberto até recolher
       else if (b === 'menu') ligarTeclar(); // o menu do olho abriu: o ajudante da busca já fica pronto
       else if (b === 'buscas') abrirBuscas();
       else if (b.startsWith('busca:')) { if (!MODO_PRINT) usarBusca(b.slice(6)); }
       else if (b === 'teclas') abrirTeclas();
+      else if (b === 'ajustes') abrirAjustes();
+      else if (b === 'log') { if (!MODO_PRINT) escolherLog(); }
+      else if (b === 'diario-zerar') recomecarDiario(false);
+      else if (b === 'diario-volta') recomecarDiario(true);
       else if (b === 'tela-parar') pararTudo();
       else if (b.startsWith('trade:') && !MODO_PRINT) abrirTrade(b.slice(6));
     });
@@ -1630,11 +1837,11 @@ function iniciar() {
         let teste = {};
         try { teste = JSON.parse(fs.readFileSync(arg('estado'), 'utf8').replace(/^﻿/, '')); } catch {}
         progTeste = teste.prog || null;
-        if (teste.compacto !== undefined || teste.recolhido) win.webContents.send('modo', { mover: !!teste.mover, compacto: !!teste.compacto, recolhido: !!teste.recolhido });
+        if (teste.recolhido) win.webContents.send('modo', { mover: !!teste.mover, recolhido: !!teste.recolhido });
         win.webContents.send('estado', { tipo: teste.tipo || 'area', jogo: true, log: 'teste', ...teste });
         if (teste.ocr) setTimeout(() => win.webContents.send('ocr', { linhas: teste.ocr.map((t, i) => (typeof t === 'string' ? { t, x: 0, y: i * 20 } : t)) }), 300);
         // teste da aba Preços: "aba", "preco" (resultado pronto) ou "item" (texto do item: busca de verdade), "tela" (linhas lidas)
-        if (teste.aba) win.webContents.send('modo', { mover: false, compacto: !!teste.compacto, recolhido: !!teste.recolhido, aba: teste.aba });
+        if (teste.aba) win.webContents.send('modo', { mover: false, recolhido: !!teste.recolhido, aba: teste.aba });
         if (teste.historico) for (const h of teste.historico) win.webContents.send('preco', { estado: 'ok', ...h });
         if (teste.preco) setTimeout(() => win.webContents.send('preco', teste.preco), 200);
         if (teste.item) setTimeout(async () => { const t = fs.readFileSync(path.resolve(RAIZ, teste.item), 'utf8'); const r = await preco.precificar(t); win.webContents.send('preco', { estado: r.erro ? 'erro' : 'ok', ...r }); }, 100);
@@ -1697,7 +1904,7 @@ function iniciar() {
             }, 1200);
           })().catch((e) => fs.writeFileSync(MODO_PRINT.replace(/\.png$/i, '') + '-inventario-erro.txt', String(e && e.stack)));
         }
-        win.showInactive();
+        if (!AMB.OLHO_ESCONDIDO) win.showInactive(); // escondido: só os desenhos fora da tela (serve com o jogo aberto)
         setTimeout(async () => {
           const img = await win.webContents.capturePage();
           fs.writeFileSync(MODO_PRINT, img.toPNG());
@@ -1729,7 +1936,7 @@ function iniciar() {
     });
 
     if (MODO_PRINT) return;
-    tray = new Tray(nativeImage.createFromPath(ICONE).resize({ width: 16, height: 16 }));
+    tray = new Tray(process.platform === 'win32' ? path.join(RAIZ, 'icone', 'olho.ico') : nativeImage.createFromPath(ICONE).resize({ width: 16, height: 16 })); // o .ico tem o desenho próprio pra 16, 20 e 24 px
     tray.setToolTip('Olho de Gato (PoE2)');
     tray.on('click', alternarVisivel);
     montarMenu();
@@ -1739,7 +1946,7 @@ function iniciar() {
       missoes: umaPorAperto(lerMissoes), // o painel de missões (uma foto por aperto)
       mostrar: alternarVisivel,
       mover: () => travar(!mover),
-      compacto: alternarCompacto,
+      painel: () => alternarRecolhido(),
       anterior: () => win.webContents.send('navegar', -1),
       proxima: () => win.webContents.send('navegar', 1),
     };
@@ -1747,7 +1954,7 @@ function iniciar() {
     win.on('moved', () => { if (mover) { guardarLugar(lugarAntes); lugarAntes = win.getPosition(); } });
     // monitor ligado, desligado ou com outra resolução: a janela volta pra dentro da tela
     let telaMudou = null;
-    for (const ev of ['display-metrics-changed', 'display-added', 'display-removed']) screen.on(ev, () => { clearTimeout(telaMudou); telaMudou = setTimeout(() => { if (!mover && !arrasto) { topoAberto = null; mandarModo(); } }, 600); });
+    for (const ev of ['display-metrics-changed', 'display-added', 'display-removed']) screen.on(ev, () => { clearTimeout(telaMudou); telaMudou = setTimeout(() => { if (!mover && !arrasto) mandarModo(); }, 600); });
   });
 
   // abrir de novo mostra a janela; "--sair" fecha o que está aberto

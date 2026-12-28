@@ -6,6 +6,7 @@
 const fs = require('fs');
 const path = require('path');
 const pt = require('./idioma-pt.js');
+const idioma = require('./idioma.js'); // o idioma do painel (número em 1.234,5 ou 1,234.5)
 const fichas = require('./ficha.js');
 
 const UA = `OlhoDeGato/${require('../package.json').version} (+https://github.com/lbfpalmieri/olho-de-gato)`;
@@ -60,9 +61,9 @@ function lev(a, b) {
   return p[n];
 }
 
-// número no jeito brasileiro: 1.234 e 6,3
+// número no jeito do idioma escolhido: 1.234 e 6,3 (ou 1,234 e 6.3)
 function num(v, casas) {
-  return Number(v).toLocaleString('pt-BR', { maximumFractionDigits: casas, minimumFractionDigits: 0 });
+  return Number(v).toLocaleString(idioma.loc(), { maximumFractionDigits: casas, minimumFractionDigits: 0 });
 }
 
 // ---------- ler o texto que o jogo copia ----------
@@ -83,6 +84,21 @@ function tipoDoCabecalho(l) {
   if (t.includes('soul core') || t.includes('augment')) return 'rune';
   return 'explicit';
 }
+
+// quanto cada número do mod rolou dentro da faixa que o jogo mostra ("86(80-89)" = 67%), na média; null = sem faixa
+function rolagem(l) {
+  const r = [];
+  for (const m of l.matchAll(/([+-]?\d+(?:\.\d+)?)\(([+-]?\d+(?:\.\d+)?)-([+-]?\d+(?:\.\d+)?)\)/g)) {
+    const a = +m[2], b = +m[3];
+    if (a !== b) r.push(Math.max(0, Math.min(1, (+m[1] - a) / (b - a))));
+  }
+  return r.length ? Math.round((r.reduce((s, x) => s + x, 0) / r.length) * 100) : null;
+}
+// texto que vem junto dos mods e não é mod (o que é uma waystone, como usar uma joia...)
+const EXPLICACAO = /^(Can be used in|Waystones can only|Travel to this Map|Place into|Right click|Pode ser usad|As Pedras-guia|Viaje até|Coloque|Clique com)/i;
+// os números de cima da waystone, como o jogo escreve -> como o painel mostra
+const DA_WAYSTONE = [[/^(Item Rarity|Raridade (?:de|dos) Itens?)$/i, 'raridade'], [/^(Monster Pack Size|Tamanho d[eo]s? (?:Grupos?|Bandos?).*)$/i, 'grupos'], [/^(Monster Rarity|Raridade d[eo]s? Monstros?)$/i, 'monstros raros'],
+  [/^(Waystone Drop Chance|Chance de .*Pedras?-guia.*)$/i, 'waystones'], [/^(Monster Effectiveness|Eficácia d[eo]s? Monstros?)$/i, 'força dos monstros'], [/^(Revives Available|Revives|Ressurreições.*)$/i, 'vidas']];
 
 function analisar(txt) {
   if (!ehItem(txt)) return null;
@@ -132,20 +148,67 @@ function analisar(txt) {
       // cópia detalhada (o jogo às vezes copia assim): cada mod vem depois de um cabeçalho "{ Implicit Modifier }",
       // "{ Prefix Modifier "Nome" (Tier: 1) }"... e SEM o "(implicit)" no fim. O cabeçalho diz o tipo das linhas de baixo
       // (21/12/2026: o implícito do Heavy Belt entrava como mod normal e a busca não achava nada)
-      let secao = null;
+      let secao = null, afixo = null;
       for (const bruto of b) {
-        if (bruto.startsWith('{')) { secao = tipoDoCabecalho(bruto); continue; }
+        if (bruto.startsWith('{')) {
+          secao = tipoDoCabecalho(bruto);
+          const nt = /\(Tier: (\d+)\)/.exec(bruto);
+          afixo = { tier: nt ? +nt[1] : null, lado: /\bSuffix\b/.test(bruto) ? 'sufixo' : /\bPrefix\b/.test(bruto) ? 'prefixo' : null };
+          continue;
+        }
         if (/^Note: /.test(bruto) || /^\(.*\)$/.test(bruto)) continue; // "(texto de lembrete)" da cópia detalhada
         if (/^\p{Lu}[\p{L}' ]{1,40}: /u.test(bruto) && !/^Grants Skill: /.test(bruto)) continue;
         const tipoM = (SUFIXO.exec(bruto) || [])[1] || secao;
-        let l = bruto.replace(SUFIXO, '').replace(/(\d+(?:\.\d+)?)\((?:\d+(?:\.\d+)?)-(?:\d+(?:\.\d+)?)\)/g, '$1');
+        const limpa = bruto.replace(SUFIXO, '').replace(/\s+[\u2014\u2013\uFFFD-]\s+(Unscalable Value|Valor não escalável)$/i, '');
+        let l = limpa.replace(/(\d+(?:\.\d+)?)\([+-]?\d+(?:\.\d+)?-[+-]?\d+(?:\.\d+)?\)/g, '$1');
         const vals = [];
         const padrao = l.replace(/[+-]?\d+(?:\.\d+)?/g, (x) => { vals.push(parseFloat(x)); return '#'; });
-        mods.push({ texto: l, padrao, vals, tipo: (tipoM || 'explicit').toLowerCase() });
+        const m = { texto: l, padrao, vals, tipo: (tipoM || 'explicit').toLowerCase() };
+        if (afixo) { m.tier = afixo.tier; m.lado = afixo.lado; m.pc = rolagem(limpa); m.dono = afixo; } // dono: as linhas do mesmo mod
+        mods.push(m);
       }
     }
   }
   return item;
+}
+
+// ---------- ler o item pra pessoa: o tier e a rolagem de cada mod, os espaços livres e os mods do mapa ----------
+const VALIOSO = /(to maximum Life|to maximum Energy Shield|increased maximum (Life|Energy Shield)|Resistances?$|to Spirit|Movement Speed|to Level of all|increased .*Damage$|Critical|increased (Attack|Cast) Speed|^Adds # to #|as Extra|Rarity of Items|Penetrates|to all Attributes|Deflection)/i;
+// medido em 28/12 com 280 itens à venda, metade cara e metade barata: energy shield fixo em joia aparece mais nos baratos
+// (28% contra 40%), e regeneração de vida pesa só no amuleto (25% contra 12%). Atributo solto, mana, precisão, roubo e
+// "por morte" já não entram na lista de cima.
+function temValor(en, cat) {
+  if (/^accessory/.test(cat || '') && /^# to maximum Energy Shield$/i.test(en)) return false;
+  if (cat === 'accessory.amulet' && /^# Life Regeneration per second$/i.test(en)) return true;
+  return VALIOSO.test(en);
+}
+function lerMods(item) {
+  const fonte = item.modsUnico || item.mods;
+  const mods = fonte.filter((m) => m.dono && !EXPLICACAO.test(m.texto))
+    .map((m) => ({ t: m.texto, tier: m.tier, lado: m.lado, pc: m.pc, tipo: m.tipo }));
+  if (!mods.length) return null;
+  const out = { mods };
+  // equipamento raro tem até 3 prefixos e 3 sufixos (mágico, 1 e 1). Corrompido não dá pra mexer: não conta espaço livre
+  const cat = categoriaDe(item.classe) || item.catPt || '';
+  const max = { Rare: 3, Magic: 1 }[item.raridade];
+  if (max && /^(weapon|armour|accessory)/.test(cat) && !item.corrompido && !item.semId) {
+    const donos = [...new Set(fonte.filter((m) => m.dono && m.dono.lado).map((m) => m.dono))];
+    if (donos.length) out.livres = { prefixos: Math.max(0, max - donos.filter((d) => d.lado === 'prefixo').length), sufixos: Math.max(0, max - donos.filter((d) => d.lado === 'sufixo').length) };
+  }
+  return out;
+}
+// waystone: os mods dela, cada um com a chave que a pessoa marca como perigosa (o texto com # no lugar dos números)
+const ehWaystone = (item) => !!item && (/^Waystones$/.test(item.classe) || !!item.props.tier || item.catPt === 'map.waystone');
+function lerMapa(item) {
+  if (!ehWaystone(item) || item.semId) return null;
+  const numeros = [];
+  for (const l of item.texto.split('\n')) {
+    const m = /^([^:]{3,40}): ([+-]?\d+%?)/.exec(l.trim()), n = m && DA_WAYSTONE.find(([re]) => re.test(m[1]));
+    if (n) numeros.push({ nome: n[1], txt: m[2] });
+  }
+  const mods = item.mods.filter((m) => /^(explicit|desecrated|crafted|fractured|implicit|enchant)$/.test(m.tipo) && !EXPLICACAO.test(m.texto) && m.texto.length < 140)
+    .map((m) => ({ t: m.texto, k: norm(m.padrao).slice(0, 140) }));
+  return { tier: item.props.tier || null, numeros, mods };
 }
 
 // ---------- estimar o preço pelos anúncios mais baratos ----------
@@ -177,7 +240,14 @@ function estimar(anuncios, total) {
 
 // ---------- o módulo ----------
 function criar(opcoes = {}) {
-  const buscar = opcoes.fetch || ((u, o) => fetch(u, o));
+  const rede = opcoes.fetch || ((u, o) => fetch(u, o));
+  // site que não responde não pode segurar a fila do trade: passou do limite, desiste (o sinal corta também o corpo da resposta)
+  const LIMITE_REDE = opcoes.limiteRede || 15000;
+  async function buscar(u, o) {
+    let relogio = null;
+    const fim = new Promise((_ok, nao) => { relogio = setTimeout(() => { const e = new Error('sem resposta'); e.name = 'TimeoutError'; nao(e); }, LIMITE_REDE); });
+    try { return await Promise.race([rede(u, { ...o, signal: AbortSignal.timeout(LIMITE_REDE) }), fim]); } finally { clearTimeout(relogio); }
+  }
   const pasta = opcoes.cache || null;
   let liga = opcoes.liga || null;
   const log = opcoes.log || (() => {});
@@ -223,18 +293,55 @@ function criar(opcoes = {}) {
   // troca de liga pelo menu (null = automática): tudo que é preço recomeça
   function trocarLiga(nova) {
     liga = nova || null; ligaFixa = !!nova; vez++;
-    troca = null; trocaEm = 0; trocaPromessa = null; unicos = null; unicosEm = 0; unicosPromessa = null;
+    troca = null; trocaEm = 0; trocaPromessa = null; precosDe = 0; leuDisco = false; unicos = null; unicosEm = 0; unicosPromessa = null;
     porCategoria = {}; idsTroca = {}; cacheRes.clear(); guardados.clear();
   }
 
+  // o erro da rede dito de um jeito que dá pra entender: é o site, é a internet ou é a pausa do limite
+  function explicar(e) {
+    const m = String((e && e.message) || e);
+    if (e && e.calma) return m;
+    if (e && /^(TimeoutError|AbortError)$/.test(e.name)) return 'o site de preços não respondeu: ele deve estar fora do ar, não é você. Tente daqui a pouco';
+    if (/fetch failed|ERR_INTERNET_DISCONNECTED|ERR_NAME_NOT_RESOLVED|ERR_NETWORK|ENOTFOUND|ECONNREFUSED|ECONNRESET/.test(m)) return 'não consegui falar com o site de preços: confira a internet';
+    const h = /HTTP (5\d\d)/.exec(m);
+    if (h) return `o site de trade está fora do ar (erro ${h[1]}): não é você, tente daqui a pouco`;
+    return m;
+  }
+
   // ---------- poe.ninja ----------
+  // Os preços ficam guardados no disco (precos.json, por liga): o app abre já com preço, sem esperar o site, e sem internet
+  // vale o que tinha. Categoria que falhou fica com a lista de antes em vez de sumir.
+  const VALE = 15 * 60000, VALE_DISCO = 12 * 3600000;
+  const arqPrecos = () => (pasta ? path.join(pasta, 'precos.json') : null);
+  function montar(cats) {
+    const mapa = new Map(), ids = { divine: 1 };
+    for (const [tipo] of TROCA) for (const e of cats[tipo] || []) { mapa.set(norm(e.nome), e); if (e.id) ids[e.id] = e.div; }
+    return { mapa, ids };
+  }
+  function lerGuardados(L) {
+    try {
+      const g = JSON.parse(fs.readFileSync(arqPrecos(), 'utf8'));
+      if (g.liga !== L || !g.cats || !(g.em > 0) || g.em > Date.now() || Date.now() - g.em > VALE_DISCO) return false;
+      const { mapa, ids } = montar(g.cats);
+      if (!mapa.size) return false;
+      if (g.taxas && g.taxas.exalted > 0) taxas = { ...taxas, ...g.taxas };
+      troca = mapa; idsTroca = ids; porCategoria = g.cats; trocaEm = g.em; precosDe = g.em;
+      return true;
+    } catch { return false; }
+  }
+  let precosDe = 0, leuDisco = false; // de quando são os preços na mão
   async function carregarTroca(forcar) {
-    if (troca && !forcar && Date.now() - trocaEm < 15 * 60000) return troca;
-    if (trocaPromessa) return trocaPromessa;
+    if (troca && !forcar && Date.now() - trocaEm < VALE) return troca;
+    if (trocaPromessa) return troca && !forcar ? troca : trocaPromessa; // já está buscando: o que tem na mão serve
     const minha = vez;
+    if (!troca && !leuDisco && arqPrecos()) {
+      leuDisco = true;
+      let L0 = liga; if (!L0) try { L0 = fs.readFileSync(arqLiga(), 'utf8').trim(); } catch {}
+      if (L0 && lerGuardados(L0) && !forcar) { if (Date.now() - trocaEm >= VALE) carregarTroca(true).catch(() => {}); return troca; }
+    }
     const p = (async () => {
-      const L = encodeURIComponent(await acharLiga());
-      const mapa = new Map(), cats = {}, ids = {};
+      const nomeLiga = await acharLiga(), L = encodeURIComponent(nomeLiga);
+      const cats = {}; let falhou = 0;
       for (let i = 0; i < TROCA.length; i += 4) {
         await Promise.all(TROCA.slice(i, i + 4).map(async ([tipo, rotulo]) => {
           try {
@@ -245,18 +352,27 @@ function criar(opcoes = {}) {
             for (const l of j.lines || []) {
               const it = nomes[l.id];
               if (!it || typeof l.primaryValue !== 'number') continue;
-              const e = { nome: it.name, div: l.primaryValue, cat: tipo, rotulo, volume: l.volumePrimaryValue || 0, variacao: l.sparkline ? l.sparkline.totalChange : null };
-              mapa.set(norm(it.name), e);
-              ids[l.id] = l.primaryValue;
+              const e = { id: l.id, nome: it.name, div: l.primaryValue, cat: tipo, rotulo, volume: l.volumePrimaryValue || 0, variacao: l.sparkline ? l.sparkline.totalChange : null };
               lista.push(e);
             }
             cats[tipo] = lista.sort((a, b) => b.div - a.div);
-          } catch (e) { log(`ninja ${tipo}: ${e.message}`); }
+          } catch (e) {
+            log(`ninja ${tipo}: ${e.message}`); falhou++;
+            if (minha === vez && porCategoria[tipo]) cats[tipo] = porCategoria[tipo];
+          }
         }));
       }
-      ids.divine = 1;
       if (minha !== vez) return carregarTroca(); // trocou de liga no meio
-      if (mapa.size) { troca = mapa; porCategoria = cats; idsTroca = ids; trocaEm = Date.now(); }
+      const tudo = falhou === TROCA.length;
+      const { mapa, ids } = montar(cats);
+      if (mapa.size) {
+        troca = mapa; porCategoria = cats; idsTroca = ids;
+        trocaEm = Date.now() - (falhou ? VALE - 2 * 60000 : 0); // faltou alguma: tenta de novo em 2 min
+        if (!tudo) {
+          precosDe = Date.now();
+          if (arqPrecos()) try { fs.mkdirSync(pasta, { recursive: true }); fs.writeFileSync(arqPrecos(), JSON.stringify({ liga: nomeLiga, em: precosDe, taxas, cats })); } catch {}
+        }
+      }
       return troca || new Map();
     })();
     trocaPromessa = p;
@@ -269,18 +385,21 @@ function criar(opcoes = {}) {
     const minha = vez;
     const p = (async () => {
       const L = encodeURIComponent(await acharLiga());
-      const lista = [];
+      const lista = []; let falhou = 0;
       await Promise.all(UNICOS.map(async (tipo) => {
         try {
           const { j } = await json(`${NINJA}/economy/stash/current/item/overview?league=${L}&type=${tipo}`);
           for (const l of j.lines || []) {
             if (typeof l.primaryValue !== 'number') continue;
-            lista.push({ nome: l.name, base: l.baseType || '', div: l.primaryValue, corrompido: !!l.corrupted, n: l.listingCount || 0, variante: l.variant || '', variacao: l.sparkLine ? l.sparkLine.totalChange : null });
+            lista.push({ tipo, nome: l.name, base: l.baseType || '', div: l.primaryValue, corrompido: !!l.corrupted, n: l.listingCount || 0, variante: l.variant || '', variacao: l.sparkLine ? l.sparkLine.totalChange : null });
           }
-        } catch (e) { log(`ninja ${tipo}: ${e.message}`); }
+        } catch (e) {
+          log(`ninja ${tipo}: ${e.message}`); falhou++;
+          if (minha === vez && unicos) lista.push(...unicos.filter((x) => x.tipo === tipo)); // o site falhou neste tipo: fica a lista de antes
+        }
       }));
       if (minha !== vez) return carregarUnicos();
-      if (lista.length) { unicos = lista; unicosEm = Date.now(); }
+      if (lista.length) { unicos = lista; unicosEm = Date.now() - (falhou ? 28 * 60000 : 0); }
       return unicos || [];
     })();
     unicosPromessa = p;
@@ -314,8 +433,14 @@ function criar(opcoes = {}) {
         if (Date.now() - s.mtimeMs < 2 * 86400000) return JSON.parse(fs.readFileSync(arq, 'utf8'));
       } catch {}
     }
-    await limite('dados');
-    const { j } = await json(`${idioma === 'pt' ? TRADE_PT : TRADE}/data/${nome}`);
+    let j;
+    try {
+      await limite('dados');
+      ({ j } = await json(`${idioma === 'pt' ? TRADE_PT : TRADE}/data/${nome}`));
+    } catch (e) {
+      if (arq) try { return JSON.parse(fs.readFileSync(arq, 'utf8')); } catch {} // site fora do ar: a lista velha ainda serve
+      throw e;
+    }
     if (arq) { try { fs.mkdirSync(pasta, { recursive: true }); fs.writeFileSync(arq, JSON.stringify(j)); } catch {} }
     return j;
   }
@@ -350,6 +475,22 @@ function criar(opcoes = {}) {
     }
     statsPt = { mapa: mapaDeMods(br), paraIngles };
     return statsPt;
+  }
+  // painel em português: do nome e do mod em inglês pro texto do jogo em português, tudo do site de trade
+  let nomesDoJogo = null;
+  async function nomesPt() {
+    if (nomesDoJogo) return nomesDoJogo;
+    const nomes = {}, mods = {}, tab = pt.nomes();
+    const porId = (j) => { const r = new Map(); for (const g of j.result || []) for (const e of g.entries || []) r.set(`${g.id}|${e.id}`, e.text); return r; };
+    for (const g of (await dadosTrade('items', 'pt')).result || []) for (const e of g.entries || []) {
+      const b = e.type && tab.bases.get(pt.simples(e.type)); if (b) nomes[b.en] = e.type;
+      const u = e.name && tab.unicos.get(pt.simples(e.name)); if (u) nomes[u] = e.name;
+    }
+    const moedas = porId(await dadosTrade('static', 'pt'));
+    for (const [id, en] of porId(await dadosTrade('static'))) if (moedas.get(id)) nomes[en] = moedas.get(id);
+    const br = porId(await dadosTrade('stats', 'pt'));
+    for (const [id, en] of porId(await dadosTrade('stats'))) if (br.get(id)) { const [k, v] = idioma.parDeMod(en, br.get(id)); if (!mods[k]) mods[k] = v; }
+    return (nomesDoJogo = { nomes, mods });
   }
   async function carregarBases() {
     if (bases) return bases;
@@ -466,13 +607,13 @@ function criar(opcoes = {}) {
       if (!['explicit', 'fractured', 'desecrated', 'crafted'].includes(m.tipo)) continue;
       const chave = chaveMod(m.padrao);
       const en = emPt ? emPt.paraIngles.get(chave) || '' : chave;
-      if (POUCO_VALOR.test(en) || (ehArma && item.props.aps && NA_ARMA.test(en)) || (ehArmadura && NA_ARMADURA.test(en))) continue;
+      const noTotal = (ehArma && item.props.aps && NA_ARMA.test(en)) || (ehArmadura && NA_ARMADURA.test(en));
       let cands = mapa.get(`${m.tipo}|${chave}`) || mapa.get(`explicit|${chave}`) || [];
       if (!cands.length) continue;
       const locais = cands.filter((c) => c.local);
       if (locais.length && local) cands = locais; else if (cands.length > locais.length) cands = cands.filter((c) => !c.local);
       const v = m.vals.length ? m.vals.reduce((s, x) => s + x, 0) / m.vals.length : null;
-      out.push({ ids: cands.map((c) => c.id), v, texto: m.texto });
+      out.push({ ids: cands.map((c) => c.id), v, texto: m.texto, en, tier: m.tier || null, noTotal, pouco: noTotal || POUCO_VALOR.test(en) });
     }
     return out;
   }
@@ -496,7 +637,15 @@ function criar(opcoes = {}) {
       if (p.edps >= 20) filtros.push({ tipo: 'eq', chave: 'edps', texto: 'DPS elemental', v: p.edps });
     }
     if (cat && cat.startsWith('armour')) for (const [k, rot] of [['ar', 'Armadura'], ['ev', 'Evasão'], ['es', 'Escudo de energia']]) if (p[k] >= 20) filtros.push({ tipo: 'eq', chave: k, texto: rot, v: p[k] });
-    for (const m of mods) filtros.push({ tipo: 'mod', ids: m.ids, texto: m.texto, v: m.v });
+    // os mods que dão o preço (vida, resistência, nível de skill, dano, velocidade...) e não são tier baixo.
+    // Nenhum deles? Vale o de melhor tier
+    const uteis = mods.filter((m) => !m.pouco);
+    const bons = uteis.filter((m) => temValor(m.en, cat) && (!m.tier || m.tier <= 5));
+    if (!bons.length && !filtros.length && uteis.length) bons.push([...uteis].sort((a, b) => (a.tier || 9) - (b.tier || 9))[0]);
+    // equipamento raro começa SÓ com os que dão valor (28/12: "Mana por morte" e destreza na busca deixavam a arma sem
+    // parecidos e o preço errado). Os outros aparecem no painel, desligados. Joia, mágico e único: todos, como antes.
+    const soBons = item.raridade === 'Rare' && /^(weapon|armour|accessory)/.test(cat || '');
+    for (const m of mods) filtros.push({ tipo: 'mod', ids: m.ids, texto: m.texto, v: m.v, tier: m.tier, bom: bons.includes(m), noTotal: m.noTotal, padrao: soBons ? bons.includes(m) : !m.pouco });
     // item BASE (normal, sem mod: tem gente que paga pela base): o que vale é a base e
     // o nível do item (define quais mods dá pra criar nele). Busca só itens normais da mesma base, com nível igual ou
     // maior que o seu; o implícito ("Has 1 Charm Slot") não entra. Só equipamento: waystone normal segue pelo tier.
@@ -511,7 +660,7 @@ function criar(opcoes = {}) {
     if (base && /^(Magic|Rare)$/.test(item.raridade) && /^(weapon|armour|accessory)/.test(cat || '')) {
       filtros.push({ tipo: 'base', texto: `Só a base ${item.baseTela || base}`, v: null, padrao: /^accessory/.test(cat) || !filtros.length });
     }
-    const prep = { ref: proxRef++, item, base, cat, filtros, nMods: mods.length, ehBase, comNivel };
+    const prep = { ref: proxRef++, item, base, cat, filtros, nMods: filtros.filter((f) => f.tipo === 'mod' && f.padrao).length, soBons, ehBase, comNivel };
     guardados.set(prep.ref, prep);
     if (guardados.size > 30) guardados.delete(guardados.keys().next().value);
     return prep;
@@ -555,55 +704,78 @@ function criar(opcoes = {}) {
     return { query, sort: { price: 'asc' } };
   }
 
+  // um anúncio do trade, do jeito que o painel mostra: o preço, há quanto tempo, os números e os mods do item à venda.
+  // Nada de quem vende é guardado. seu = o mod que o item copiado também tem
+  const semMarca = (s) => String(s || '').replace(/\[([^\]|]*\|)?([^\]]*)\]/g, '$2');
+  const MODS_DO_ANUNCIO = ['enchant', 'rune', 'implicit', 'fractured', 'explicit', 'desecrated', 'crafted'];
+  function lerAnuncio(x, prep) {
+    const p = x && x.listing && x.listing.price;
+    if (!p) return null;
+    const it = x.item || {}, e = it.extended || {}, em = Date.parse(x.listing.indexed || ''), mods = [], n = {}, iguais = new Set();
+    for (const tipo of MODS_DO_ANUNCIO) for (const m of it[`${tipo}Mods`] || []) {
+      const o = typeof m === 'string' ? { description: m } : m || {}, id = String(o.hash || '').replace(/^stat\./, ''), t = semMarca(o.description);
+      if (!t) continue;
+      const f = prep.filtros.findIndex((y) => y.tipo === 'mod' && y.ids.some((i) => i === id || i.split('.')[1] === id.split('.')[1]));
+      if (f >= 0) iguais.add(f);
+      mods.push({ t: t.slice(0, 160), tier: +(/\d+/.exec(((o.mods || [])[0] || {}).tier || '') || [])[0] || null, seu: f >= 0, extra: /^(enchant|rune|implicit)$/.test(tipo) });
+    }
+    for (const k of ['dps', 'pdps', 'edps', 'ar', 'ev', 'es']) if (+e[k] > 0) n[k] = Math.round(+e[k]);
+    return { txt: `${num(p.amount, 2)} ${MOEDA[p.currency] || p.currency}`, valor: p.amount, moeda: p.currency, div: paraDiv(p), em: em > 0 ? em : null,
+      nome: String(it.name || it.typeLine || '').slice(0, 60), base: String(it.baseType || '').slice(0, 60), nivel: it.ilvl || null, n, mods, iguais: iguais.size };
+  }
+  const buscarAnuncios = (ids, busca) => trade(`${TRADE}/fetch/${ids.join(',')}?query=${encodeURIComponent(busca)}&realm=poe2`, { method: 'GET' }, 'anuncios');
+
   // faz a busca e pega os 10 mais baratos
   async function executar(prep, estados, precisa, todos) {
     const L = encodeURIComponent(await acharLiga());
     const corpo = corpoBusca(prep, estados, precisa, todos);
     ultimaConsulta = corpo;
     const res = await trade(`${TRADE}/search/poe2/${L}`, { method: 'POST', body: JSON.stringify(corpo) }, 'busca');
-    const ids = (res.result || []).slice(0, 10);
-    let precos = [];
+    const todosIds = res.result || [], ids = todosIds.slice(0, 10);
+    let lista = [];
     const anuncios = [];
     if (ids.length) {
-      const f = await trade(`${TRADE}/fetch/${ids.join(',')}?query=${encodeURIComponent(res.id)}&realm=poe2`, { method: 'GET' }, 'anuncios');
-      precos = (f.result || []).filter(Boolean).map((x) => {
-        const p = x.listing && x.listing.price;
-        if (!p) return null;
-        const div = paraDiv(p);
-        anuncios.push({ div, conta: x.listing.account && x.listing.account.name }); // a conta só separa os vendedores: não é guardada
-        // o preço como está no anúncio (é o que você paga), em português
-        return { valor: p.amount, moeda: p.currency, div, txt: `${num(p.amount, 2)} ${MOEDA[p.currency] || p.currency}` };
-      }).filter(Boolean);
+      const f = await buscarAnuncios(ids, res.id);
+      for (const x of (f.result || []).filter(Boolean)) {
+        const a = lerAnuncio(x, prep);
+        if (!a) continue;
+        lista.push(a);
+        anuncios.push({ div: a.div, conta: x.listing.account && x.listing.account.name }); // a conta só separa os vendedores: não é guardada
+      }
     }
+    prep.lista = { id: res.id, ids: todosIds, lidos: ids.length };
+    const precos = lista.map(({ valor, moeda: m, div, em, txt: t }) => ({ valor, moeda: m, div, em, txt: t }));
     const e = estimar(anuncios, res.total || 0), est = e ? e.div : null;
     const faixaTxt = e && e.poucos && txt(e.min) !== txt(e.max) ? `${txt(e.min)} a ${txt(e.max)}` : null;
     return {
-      fonte: 'trade', total: res.total || 0, precos, estimativa: est, estimativaTxt: est != null ? txt(est) : null,
+      fonte: 'trade', total: res.total || 0, precos, anuncios: lista, restam: Math.max(0, todosIds.length - ids.length), estimativa: est, estimativaTxt: est != null ? txt(est) : null,
       poucos: !!(e && e.poucos), faixaTxt, todos: !!todos,
       id: res.id, base: prep.base || prep.item.base, ref: prep.ref,
       // os filtros como foram usados, pro painel mostrar e deixar ajustar
-      filtros: prep.filtros.map((f, i) => ({ tipo: f.tipo, texto: f.texto, v: f.v, min: estados[i] ? estados[i].min : null, ativo: !!(estados[i] && estados[i].ativo) })),
+      filtros: prep.filtros.map((f, i) => ({ tipo: f.tipo, texto: f.texto, v: f.v, tier: f.tier || null, bom: f.tipo !== 'mod' || !!f.bom, noTotal: !!f.noTotal, min: estados[i] ? estados[i].min : null, ativo: !!(estados[i] && estados[i].ativo) })),
     };
   }
 
   // a busca automática do Ctrl+C: no máximo 2 buscas por item (menos buscas = longe do bloqueio do trade).
-  // Tentativa 0: todos os mods a 90% do valor (pedido dos comentários, 23/12: com 85% e 70% vinha item bem mais fraco).
-  // 1 (só se a 0 não achou nada): 80% do valor, faltando no máximo 1 mod (2 se o item tem 5 ou mais), e contando também
-  // quem vende pessoalmente (o painel avisa). O nível do item fica nas duas: item de nível menor é outro preço.
+  // Tentativa 0: os mods que dão valor, a 90% (pedido dos comentários, 23/12: com 85% e 70% vinha item bem mais fraco).
+  // 1 (só se a 0 achou menos de 3): 80% do valor, faltando no máximo 1 mod (2 se são 5 ou mais). Se a 0 não achou nada,
+  // conta também quem vende pessoalmente (o painel avisa). O nível do item fica nas duas: item de nível menor é outro preço.
   async function buscarNoTrade(item) {
     const prep = await prepararItem(item);
     const n = prep.nMods;
-    let r = null;
+    let r = null, antes = null;
     for (let tentativa = 0; tentativa < 2; tentativa++) {
       const f = [0.9, 0.8][tentativa];
       const precisa = tentativa === 0 ? null : Math.max(1, n - (n >= 5 ? 2 : 1));
       const estados = prep.filtros.map((x) => (x.tipo === 'base' ? { ativo: x.padrao, min: null } : x.tipo === 'ilvl' ? { ativo: true, min: x.v }
-        : { ativo: true, min: x.tipo === 'eq' ? Math.floor(x.v * f) : arred(x.v == null ? null : x.v * f) }));
-      r = await executar(prep, estados, precisa, tentativa > 0);
+        : { ativo: x.tipo !== 'mod' || x.padrao, min: x.tipo === 'eq' ? Math.floor(x.v * f) : arred(x.v == null ? null : x.v * f) }));
+      if (tentativa && antes && n < 2 && !prep.filtros.some((x) => x.tipo === 'eq')) break; // sem o que afrouxar
+      r = await executar(prep, estados, precisa, tentativa > 0 && !antes);
       r.tentativa = tentativa;
       r.regra = prep.ehBase || prep.comNivel || !n ? [prep.ehBase ? 'base normal' : '', prep.comNivel ? `nível ${prep.item.nivelItem} ou mais` : ''].filter(Boolean).join(', ')
-        : tentativa === 0 ? 'parecidos (90% de cada valor)' : `com ${precisa} de ${n} mods (${Math.round(f * 100)}% de cada valor)`;
-      if (r.total > 0) break;
+        : `com ${tentativa === 0 || precisa >= n ? (n === 1 ? '1 mod' : `${n} mods`) : `${precisa} dos ${n} mods`}${prep.soBons ? ' de valor' : ''}, a ${Math.round(f * 100)}%`;
+      if (r.total >= 3) break;
+      if (r.total) antes = r;
     }
     return r;
   }
@@ -630,10 +802,23 @@ function criar(opcoes = {}) {
     return r;
   }
 
+  // mais 10 anúncios da mesma busca (a pessoa clicou em "mais"): só lê a lista que o site já deu, sem buscar de novo
+  async function maisAnuncios(ref, aviso) {
+    const prep = guardados.get(+ref), l = prep && prep.lista;
+    if (!l) throw new Error('esse item saiu da memória: aperte Ctrl+C nele de novo');
+    return emFila(async () => {
+      const ids = l.ids.slice(l.lidos, l.lidos + 10);
+      if (!ids.length) return { anuncios: [], restam: 0 };
+      const f = await buscarAnuncios(ids, l.id);
+      l.lidos += ids.length;
+      return { anuncios: (f.result || []).filter(Boolean).map((x) => lerAnuncio(x, prep)).filter(Boolean), restam: Math.max(0, l.ids.length - l.lidos) };
+    }, aviso);
+  }
+
   // ---------- o preço de um item copiado ----------
   // opc.aviso: recebe { fila } / { espera } enquanto a busca do trade espera a vez (ver emFila)
   // nome e base como estão no jogo (em português, se o jogo for); nomeEn = o nome em inglês, que é o do poe.ninja
-  const resumoItem = (i) => ({ nome: i.nomeTela || i.nome, base: i.baseTela || i.base, nomeEn: i.nome, raridade: i.raridade, classe: i.classe, pilha: i.pilha, corrompido: i.corrompido, ficha: fichas.fazer(i) });
+  const resumoItem = (i) => ({ nome: i.nomeTela || i.nome, base: i.baseTela || i.base, nomeEn: i.nome, raridade: i.raridade, classe: i.classe, pilha: i.pilha, corrompido: i.corrompido, ficha: fichas.fazer(i), leitura: lerMods(i), mapa: lerMapa(i) });
   async function precificar(texto, opc = {}) {
     const item = analisar(texto);
     if (!item) return null;
@@ -668,7 +853,7 @@ function criar(opcoes = {}) {
         Object.assign(r, await emFila(() => buscarNoTrade(item), opc.aviso));
       }
     } catch (e) {
-      r.erro = e.message; r.calma = !!e.calma;
+      r.erro = explicar(e); r.calma = !!e.calma;
     }
     guardarHistorico(texto, r);
     if (!r.erro) cacheRes.set(chave, { em: Date.now(), r });
@@ -692,7 +877,7 @@ function criar(opcoes = {}) {
   async function tabela(cat, n = 14) {
     await carregarTroca();
     const lista = porCategoria[cat] || [];
-    return { cat, rotulo: (TROCA.find((x) => x[0] === cat) || [])[1] || cat, itens: lista.slice(0, n).map((e) => ({ nome: e.nome, div: e.div, txt: txt(e.div), variacao: e.variacao })), total: lista.length, ex: taxas.exalted };
+    return { cat, rotulo: (TROCA.find((x) => x[0] === cat) || [])[1] || cat, itens: lista.slice(0, n).map((e) => ({ nome: e.nome, div: e.div, txt: txt(e.div), variacao: e.variacao })), total: lista.length, ex: taxas.exalted, em: precosDe };
   }
 
   // preços do que está escrito na tela agora (ex.: a lista de combinações da Expedição: "1x Ancient Rune of Splinters").
@@ -817,7 +1002,8 @@ function criar(opcoes = {}) {
   }
 
   return {
-    ehItem, analisar, precificar, rebuscar, tabela, precosNaTela, completarQtd, precosDasCasas, txt,
+    ehItem, analisar, resumoItem, precificar, rebuscar, maisAnuncios, nomesPt, tabela, precosNaTela, completarQtd, precosDasCasas, txt,
+    precosDe: () => precosDe, explicar, // de quando são os preços do poe.ninja (0 = ainda não tem)
     exPorDiv: () => taxas.exalted, // quantos ex vale 1 divine (poe.ninja)
     categorias: () => TROCA.map(([id, rotulo]) => ({ id, rotulo })),
     // a moeda dos preços: 'divine', 'chaos', 'exalted' ou null (automática)

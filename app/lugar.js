@@ -1,19 +1,22 @@
 // Onde a janela do Olho de Gato fica na tela, pra nada sair cortado (23/12: com o olho embaixo na tela, o painel só usava
 // o pedaço que sobrava abaixo dele e cortava o resto). Só contas, sem Electron: o main.js, o render.js e o teste usam daqui.
 //
-// A ÂNCORA é o lugar do OLHO. Ela só muda quando a pessoa arrasta o olho; a janela anda em volta dela.
-// - painel aberto, sem lugar escolhido: nasce no olho e usa a altura da tela menos a faixa de baixo (globo de vida, frascos,
-//   habilidades). Se não couber da âncora pra baixo, ele SOBE; perto da borda direita, vai pra esquerda.
-// - painel aberto que a pessoa arrastou: fica onde ela pôs, em QUALQUER lugar da tela (26/12: antes a faixa de baixo valia
-//   sempre e ele voltava pro meio). O lugar dele é guardado à parte ({ x, y, pe }): o olho continua no canto dele.
+// São dois lugares separados: o do OLHO (a âncora, que só muda quando a pessoa arrasta o olho) e o do PAINEL.
+// - painel aberto: abre no CENTRO da tela, como uma janela de leitura (28/12, pedido do Buzi: antes ele nascia em cima do
+//   olho). Nos Ajustes dá pra escolher esquerda, centro ou direita. O topo fica sempre na mesma altura, pra as abas não
+//   pularem quando o conteúdo muda; o que não cabe rola dentro dele.
+// - painel que a pessoa arrastou: fica onde ela pôs, em QUALQUER lugar da tela ({ x, y, pe }).
 // - recolhido: o olho não sai do lugar. O aviso abre do lado em que cabe e escorrega pra cima ou pra baixo.
 (function (raiz) {
   const BEIRA = 4;          // respiro até a borda da tela
-  const FAIXA_DE_BAIXO = 0.2;
+  const LARGURA = 500;      // da página do painel (o #raiz do style.css)
+  // onde o painel abre: quanto da altura da tela fica livre em cima (barra de vida do chefe) e embaixo (globos e habilidades,
+  // que ficam nos cantos: no centro sobra mais)
+  const LADOS = { esq: { cima: 0.06, baixo: 0.2 }, centro: { cima: 0.09, baixo: 0.1 }, dir: { cima: 0.06, baixo: 0.2 } };
+  const MARGEM = 12;
   const OLHO = 76;          // lado da caixa do olho recolhido (62 + 6 de cada lado, style.css)
   const LADO_AVISO = 12;    // entre o olho e o aviso
   const FOLGA_AVISO = 220;  // quanto a janela do olho já deixa livre em cima e embaixo pro aviso (transparente)
-  const MIN_SUAVE = 380;
   const entre = (v, a, b) => Math.max(a, Math.min(b, v));
 
   // a âncora sempre com o olho inteiro dentro da tela
@@ -30,20 +33,17 @@
     return { x: Math.round(entre(b.x, area.x, Math.max(area.x, area.x + area.width - b.width))), y: Math.round(y), pe };
   }
 
-  // o espaço em volta da âncora, em pixels da página (a tela dividida pelo tamanho escolhido no menu)
-  // painel = o lugar escolhido pro painel aberto (de solto()), ou null
-  function folgas(area, ancora, tam, painel) {
-    const t = tam || 1;
-    const fundo = area.y + area.height, limite = fundo - Math.round(area.height * FAIXA_DE_BAIXO);
+  const faixa = (area, lado) => { const l = LADOS[lado] || LADOS.centro; return { topo: area.y + Math.round(area.height * l.cima), limite: area.y + area.height - Math.round(area.height * l.baixo) }; };
+
+  // o espaço em volta da âncora e a altura que o painel pode ter, em pixels da página (a tela dividida pelo tamanho escolhido)
+  // painel = o lugar em que a pessoa soltou o painel (de solto()), ou null; lado = 'esq', 'centro' ou 'dir'
+  function folgas(area, ancora, tam, painel, lado) {
+    const t = tam || 1, fundo = area.y + area.height, { topo, limite } = faixa(area, lado);
     const { x: ax, y: ay } = prender(area, ancora, t);
-    const alto = Math.max(200, Math.floor(((painel ? fundo - BEIRA : limite) - area.y - BEIRA) / t));
-    const abaixoDaAncora = Math.floor((!painel ? limite - ay : painel.pe ? painel.y - area.y - BEIRA : fundo - BEIRA - painel.y) / t);
     return {
       esq: Math.floor((ax - area.x) / t), dir: Math.floor((area.x + area.width - ax) / t),
       acima: Math.max(0, Math.floor((ay - area.y - BEIRA) / t)), abaixo: Math.floor((fundo - BEIRA - ay) / t),
-      alto,
-      // sem subir: o que cabe da âncora até a faixa de baixo, ou do lugar escolhido até a beira (pouco demais = vale a altura toda)
-      suave: abaixoDaAncora >= MIN_SUAVE ? Math.min(alto, abaixoDaAncora) : alto,
+      alto: Math.max(200, Math.floor((painel ? area.height - 2 * BEIRA : limite - topo) / t)),
     };
   }
 
@@ -53,29 +53,29 @@
     const lado = f.dir >= largura || f.dir >= f.esq + OLHO ? 'dir' : 'esq';
     const h = aviso ? aviso.h : 0;
     const centro = OLHO / 2 - h / 2;                                     // topo do aviso contado do topo do olho
-    const topo = aviso ? Math.round(Math.max(-f.acima, Math.min(centro, f.abaixo - h - 2))) : 0;    // 2 = o arredondamento do zoom
-    const cima = Math.min(f.acima, Math.max(FOLGA_AVISO, -topo));
-    const baixo = Math.max(OLHO, Math.min(f.abaixo, Math.max(OLHO + FOLGA_AVISO, topo + h)));
+    const r = Math.max(0, Math.min(6, Math.floor((f.acima + f.abaixo - h - 2) / 2)));                // respiro pra sombra do aviso, se couber
+    const topo = aviso ? Math.round(Math.max(-f.acima + r, Math.min(centro, f.abaixo - h - 2 - r))) : 0;    // 2 = o arredondamento do zoom
+    const cima = Math.min(f.acima, Math.max(FOLGA_AVISO, r - topo));
+    const baixo = Math.max(OLHO, Math.min(f.abaixo, Math.max(OLHO + FOLGA_AVISO, topo + h + r)));
     const dx = lado === 'dir' ? 0 : Math.max(0, largura - OLHO), dy = Math.max(0, Math.round(cima));
     return { lado, dx, dy, alt: Math.round(dy + baixo), avisoTopo: dy + topo };
   }
 
-  // a janela na tela (pixels da tela). pos = { dx, dy } do olho dentro dela; aberto = painel aberto;
-  // topoAntes = topo do painel desde que abriu: ele sobe se precisar e não desce de novo a cada mudança de tamanho
-  // painel = onde a pessoa deixou o painel aberto (de solto()): ele fica ali, sem faixa proibida, só não sai da tela
-  function janela(area, onde, tam, larg, alt, pos, aberto, topoAntes, painel) {
+  // a janela na tela (pixels da tela). pos = { dx, dy } do olho dentro dela; aberto = painel aberto; lado e painel: iguais
+  // aos de folgas()
+  function janela(area, onde, tam, larg, alt, pos, aberto, lado, painel) {
     const t = tam || 1, w = Math.round(larg * t), fundo = area.y + area.height, ancora = prender(area, onde, t);
     if (!aberto) {
       const h = Math.max(60, Math.ceil(alt * t));
       return { x: Math.round(ancora.x - pos.dx * t), y: Math.round(ancora.y - pos.dy * t), width: w, height: h };
     }
-    const limite = fundo - Math.round(area.height * FAIXA_DE_BAIXO);
-    const h = Math.max(60, Math.min(Math.ceil(alt * t), area.height - 2 * BEIRA));
-    let y = painel ? (painel.pe ? painel.y - h : painel.y) : Math.min(ancora.y, limite - h);
-    if (!painel && typeof topoAntes === 'number') y = Math.min(y, topoAntes);
-    y = entre(y, area.y + BEIRA, Math.max(area.y + BEIRA, fundo - h - BEIRA));
-    const x = entre(painel ? painel.x : ancora.x, area.x, Math.max(area.x, area.x + area.width - w));
-    return { x: Math.round(x), y: Math.round(y), width: w, height: h };
+    const h = Math.max(60, Math.min(Math.ceil(alt * t), area.height - 2 * BEIRA)), sobra = area.width - w;
+    const y = painel ? (painel.pe ? painel.y - h : painel.y) : faixa(area, lado).topo;
+    const x = painel ? painel.x : lado === 'esq' ? area.x + MARGEM : lado === 'dir' ? area.x + sobra - MARGEM : area.x + sobra / 2;
+    return {
+      x: Math.round(entre(x, area.x, Math.max(area.x, area.x + sobra))),
+      y: Math.round(entre(y, area.y + BEIRA, Math.max(area.y + BEIRA, fundo - h - BEIRA))), width: w, height: h,
+    };
   }
 
   // janelas de tamanho fixo (teclas, novidade, termos, atualização): menores que a tela, encolhem o conteúdo junto
@@ -95,7 +95,7 @@
     return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
   }
 
-  const lugar = { areaInv, prender, solto, folgas, recolhido, janela, caber, OLHO, LADO_AVISO, BEIRA };
+  const lugar = { areaInv, prender, solto, folgas, recolhido, janela, caber, OLHO, LADO_AVISO, BEIRA, LARGURA, LADOS: Object.keys(LADOS) };
   if (typeof module !== 'undefined' && module.exports) module.exports = lugar;
   else raiz.lugar = lugar;
 })(typeof window !== 'undefined' ? window : globalThis);

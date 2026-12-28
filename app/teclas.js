@@ -2,13 +2,13 @@
 // O formato é o do Electron ("Control+Shift+E"). Teste: node teste\teclas-teste.js
 // O Ctrl+C do preço não entra aqui: ele é do próprio jogo (é o jogo que copia o item).
 const ACOES = [
-  { id: 'precos', nome: 'Preços na tela', sobre: 'inventário, Expedição e Ritual', padrao: 'Control+Shift+E' },
-  { id: 'missoes', nome: 'Ler as missões', sobre: 'marca o guia da campanha', padrao: 'Control+Shift+Q' },
-  { id: 'mostrar', nome: 'Esconder ou mostrar', sobre: 'o Olho de Gato inteiro', padrao: 'Control+Shift+O' },
-  { id: 'mover', nome: 'Mover a janela', sobre: 'solta e trava de novo', padrao: 'Control+Shift+M' },
-  { id: 'compacto', nome: 'Modo compacto', sobre: 'liga e desliga', padrao: 'Control+Shift+C' },
-  { id: 'anterior', nome: 'Área anterior', sobre: 'do guia', padrao: 'Control+Shift+Left' },
-  { id: 'proxima', nome: 'Próxima área', sobre: 'do guia', padrao: 'Control+Shift+Right' },
+  { id: 'precos', nome: 'Preços na tela', sobre: 'Inventário, Expedição e Ritual.', padrao: 'Control+Shift+E' },
+  { id: 'missoes', nome: 'Ler as missões', sobre: 'Marca o guia pela tela de missões.', padrao: 'Control+Shift+Q' },
+  { id: 'mostrar', nome: 'Esconder ou mostrar', sobre: 'O Olho de Gato inteiro.', padrao: 'Control+Shift+O' },
+  { id: 'mover', nome: 'Mover a janela', sobre: 'Solta e trava de novo.', padrao: 'Control+Shift+M' },
+  { id: 'painel', nome: 'Abrir e recolher', sobre: 'O painel do Olho.', padrao: 'Control+Shift+C' },
+  { id: 'anterior', nome: 'Área anterior', sobre: 'No guia dos Atos.', padrao: 'Control+Shift+Left' },
+  { id: 'proxima', nome: 'Próxima área', sobre: 'No guia dos Atos.', padrao: 'Control+Shift+Right' },
 ];
 const MODS = ['Control', 'Alt', 'Shift'];
 const SOZINHA = /^(F([1-9]|1\d|2[0-4])|Insert|Home|End|PageUp|PageDown)$/; // pode sem Ctrl nem Alt: não escreve nada no chat

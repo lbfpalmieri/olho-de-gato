@@ -138,13 +138,13 @@ window.GUIA.atos[5] = {
           'Na fase final a bola pega fogo: saia do chão em chamas.',
         ],
       },
-      recompensa: [{ t: 'Book of Specialisation: **+2 pontos de set de arma**', perm: true, escolha: 'Use em **Siphon** (Arma 2) e **Echoing Frost** (Arma 1), os pontos de arma 1 a 3 da imagem da árvore.' }],
+      recompensa: [{ t: 'Book of Specialisation: **+2 pontos de set de arma**', perm: true, escolha: 'Use nos nós de set de arma da sua árvore.' }],
       pular: ['Cassius, o gladiador preso ("A Survivor"): só equipamento.'],
     },
     G5_7: {
       nome: 'Eternal Pantheon', nivel: 56, curto: 'cena da Innocence',
       resumo: 'Templo dos deuses. No vídeo, o jogador morreu aqui: dano alto e veneno.',
-      alerta: 'Os bichos daqui batem forte e **envenenam**: não entre no meio do bando, plante as traps de longe.',
+      alerta: 'Os bichos daqui batem forte e **envenenam**: não entre no meio do bando.',
       fazer: [
         { t: 'Ache o **Temple of Innocence**.', q: 'main', ocr: ['temple of innocence'], d: 'Fica dentro desta área: não é uma área nova.' },
         { t: 'No checkpoint: **Summon Cedrus and Hooded One** e siga os dois.', q: 'main', ocr: ['summon cedrus and hooded one', 'follow cedrus and hooded one'], d: 'Marcador brilhante no chão: clique e os dois aparecem.' },
@@ -185,8 +185,8 @@ window.GUIA.atos[5] = {
       chefe: {
         nome: 'Heart of the Blight',
         dicas: [
-          'Luta de defesa: fique **de costas pra uma parede** e jogue a Cluster nas ondas.',
-          'O **Blighted Revulsion resiste a gelo**: Shrapnel e Cluster nele.',
+          'Luta de defesa: fique **de costas pra uma parede** e acerte as ondas em área.',
+          'O **Blighted Revulsion resiste a gelo**: outro dano rende mais.',
           'Fraco no nível 56? Volte depois pelo waypoint das Tombs.',
         ],
       },
@@ -279,7 +279,7 @@ window.GUIA.atos[5] = {
           'Nuvens de fumaça e chamas no chão: saia das marcas antes de estourar.',
         ],
       },
-      recompensa: [{ t: 'Book of Specialisation: **+2 pontos de set de arma**', perm: true, escolha: 'Já fez Siphon e Echoing Frost? Guarde os pontos e me mande um print da árvore.' }],
+      recompensa: [{ t: 'Book of Specialisation: **+2 pontos de set de arma**', perm: true, escolha: 'Use nos nós de set de arma da sua árvore. Dá pra guardar e gastar depois.' }],
       pular: ['Madam Valora (rara): só loot.'],
     },
     G5_13: {
@@ -316,7 +316,7 @@ window.GUIA.atos[5] = {
       chefe: {
         nome: 'Nero, Pontifex of Utopia',
         dicas: [
-          'Resiste a raio, não a gelo: tranquilo pras traps.',
+          'Resiste a raio, não a gelo.',
           'Fatias de luz no chão: **fique numa fatia SEM luz**.',
           'Ele teleporta: não persiga, bata quando ele pousar.',
           'Orbe que puxa: saia antes de explodir. Mate os demônios rápido.',
@@ -341,7 +341,7 @@ window.GUIA.atos[5] = {
       chefe: {
         nome: 'Magnus, Gavel of the Saviour',
         dicas: [
-          '**Resiste a gelo**: use Cluster e Shrapnel (físico).',
+          '**Resiste a gelo**: outro dano rende mais.',
           '**Ciclone** (não dá pra aparar): corra pra longe.',
           'Linha de sinos: saia da linha. Sino levantado: saia da área.',
           'Projéteis de gelo: ande pro lado.',
@@ -410,7 +410,7 @@ window.GUIA.atos[5] = {
         'Mate o comandante **Pruvius, the Unbroken**.',
         'Pegue a **Watchtower Key** e abra o tesouro (fica num mapa à parte).',
       ],
-      caminho: ['Comandantes com muita evasão: Cluster e Frost Bomb acertam mesmo assim.'],
+      caminho: ['Comandantes com muita evasão: dano em área acerta mais fácil.'],
     },
   },
 };

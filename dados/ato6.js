@@ -34,7 +34,7 @@ window.GUIA.atos[6] = {
       fazer: [
         { t: 'Vá até o **Waypoint no meio** e fale com o **Hooded One**.', q: 'main', apos: ['G6_3', 'G6_4', 'G6_2'], ocr: ["access oriana s dream"], d: 'Ele explica os sonhos. Pegue o waypoint: você volta aqui entre um sonho e outro.' },
         'Faça os 3 sonhos, em qualquer ordem: **Doryani**, **Tavakai** e **Asala**.',
-        'Pra traps: Doryani › Tavakai › Asala (a Asala resiste a gelo).',
+        'Seu dano é de gelo? Deixe a **Asala** por último: ela resiste 30%.',
       ],
       caminho: [
         'Waypoint e Hooded One no **centro** do mapa.',
@@ -71,7 +71,7 @@ window.GUIA.atos[6] = {
       chefe: {
         nome: 'Doryani, the Prodigium',
         dicas: [
-          'Resiste a fogo e raio, **não a gelo**: a Frost Bomb bate cheio.',
+          'Resiste a fogo e raio, mas **não a gelo**: gelo bate cheio.',
           'Laser giratório de raio: role **através** dele.',
           'Cristais que ele joga explodem: se afaste de cada um.',
           'Chest Blast: primeiro perto dele, segundo num anel longe. Fique longe no primeiro, entre no anel no segundo.',
@@ -98,7 +98,7 @@ window.GUIA.atos[6] = {
       chefe: {
         nome: 'Tavakai, the Ngakuramakoi',
         dicas: [
-          'Sem resistência, mas **bate forte de perto**: plante as traps e fique longe.',
+          'Sem resistência, mas **bate forte de perto**: fique longe.',
           'Jade que cresce e explode: saia antes e **não pise** no chão de jade que fica.',
           'Pulo com terremoto: role pra longe logo depois que ele cair.',
           'Combo longo de golpes: se afaste até acabar.',
@@ -128,14 +128,14 @@ window.GUIA.atos[6] = {
       chefe: {
         nome: 'Asala, the Divine Sekhema',
         dicas: [
-          'Resiste **30% a gelo**: aqui o dano vem da **Cluster** e da **Shrapnel** (físico).',
+          'Resiste **30% a gelo**: outro dano rende mais.',
           'Paredes de gelo dos lados **explodem**: saia de perto delas.',
           'Chuva de flechas num círculo: saia do círculo (não dá pra aparar).',
           'Lanças saem do chão e o chão congela: saia da área marcada.',
           'Ela chama um escorpião gigante: ande pelas bordas da praça.',
         ],
       },
-      recompensa: [{ t: 'Único grátis da Kaladi (você escolhe)', escolha: 'Pegue o que der resistência ou vida. Na dúvida, tire print e me mande.' }],
+      recompensa: [{ t: 'Único grátis da Kaladi (você escolhe)', escolha: 'Pegue o que você vai usar agora: vida ou a resistência que mais falta.' }],
       pular: ['Ivory Allegiance (raro a oeste): só loot.'],
     },
     G6_5: {
@@ -161,10 +161,10 @@ window.GUIA.atos[6] = {
           'Fique **de lado** dela: quase todo golpe vai pra frente.',
           'Espadas saem dos **portais** também: não fique alinhado com um portal.',
           'World Splitter racha o chão numa linha: saia da linha (não dá pra aparar).',
-          'Os vitrais estouram: fique longe das janelas. Espalhe as traps, ela muda de lugar pelos portais.',
+          'Os vitrais estouram: fique longe das janelas. Ela muda de lugar pelos portais.',
         ],
       },
-      recompensa: [{ t: 'Book of Specialisation: **+2 pontos de set de arma**', perm: true, escolha: 'Use em **Siphon** (Arma 2) e **Echoing Frost** (Arma 1), os pontos de arma 1 a 3 da imagem da árvore.' }],
+      recompensa: [{ t: 'Book of Specialisation: **+2 pontos de set de arma**', perm: true, escolha: 'Use nos nós de set de arma da sua árvore.' }],
       pular: ['Raros (Seraph of Blind Faith e outros, 200 a 500 mil de vida): pule se o dano estiver baixo.'],
     },
     G6_6_1: {
@@ -198,9 +198,9 @@ window.GUIA.atos[6] = {
         nome: 'The Beast',
         dicas: [
           'Sem resistência a gelo e fogo. O dano dele é quase todo **físico**: vida e armadura contam.',
-          '**Fase 1** (coração parado): a melhor hora de despejar as traps. Feixe vermelho: atravesse cedo e pare num vão entre os feixes.',
+          '**Fase 1** (coração parado): a melhor hora de soltar todo o seu dano. Feixe vermelho: atravesse cedo e pare num vão entre os feixes.',
           '**Fase 2**: marcas no chão viram espinhos; feixes de fogo, gelo e raio: só desvie, bata depois.',
-          '**Fase 3** (rápida): ele afunda e sai embaixo de você. Corra quando afundar, role quando sair. Traps **perto de você**.',
+          '**Fase 3** (rápida): ele afunda e sai embaixo de você. Corra quando afundar, role quando sair e ataque **logo depois**.',
           'Guarde a rolagem pro golpe grande com projéteis em círculo.',
         ],
       },

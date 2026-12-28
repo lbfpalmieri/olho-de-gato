@@ -6,89 +6,40 @@
 <title>Olho de Gato: termos de uso</title>
 <!-- Os termos de uso, na primeira vez que o programa abre (ou quando eles mudam: TERMOS em main.js). O programa só
      funciona depois do "Li e aceito". O texto completo é o TERMOS.md; aqui vai o resumo, sem deixar o principal de fora. -->
+<link rel="stylesheet" href="tema.css">
 <style>
-@font-face { font-family: "OlhoSC"; src: url("fontes/alegreya-sc.woff2") format("woff2"); }
-@font-face { font-family: "Olho"; src: url("fontes/alegreya.woff2") format("woff2"); }
-:root { --ouro: #e2c48c; --ouro-forte: #f0cd7e; --bronze: #6b5434; --verde: #5ff04c; --texto: #e6ddcb; --sc: "OlhoSC", "Palatino Linotype", Georgia, serif; --rg: "Olho", "Palatino Linotype", Georgia, serif; }
-* { box-sizing: border-box; }
-html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; user-select: none; font-variant-numeric: lining-nums; }
-body { width: 640px; height: 750px; font-family: var(--rg); color: var(--texto); }
-#cartao {
-  position: absolute; left: 22px; right: 22px; top: 40px; height: 688px; padding: 46px 36px 18px; text-align: center;
-  display: flex; flex-direction: column; align-items: center; -webkit-app-region: drag;
-  background: radial-gradient(120% 90% at 50% 0%, #33230f 0%, #17100a 55%, #0a0705 100%);
-  border: 1px solid #000; outline: 2px solid var(--ouro-forte); outline-offset: -5px;
-  box-shadow: 0 0 0 1px var(--bronze), 0 10px 20px rgba(0, 0, 0, .8), 0 0 20px rgba(240, 190, 90, .45);
-  animation: chega .5s cubic-bezier(.2, .9, .3, 1.15) both;
-}
-#cartao::before, #cartao::after { content: ""; position: absolute; width: 18px; height: 18px; bottom: 9px; border: 2px solid var(--ouro-forte); border-top: 0; opacity: .8; }
-#cartao::before { left: 9px; border-right: 0; } #cartao::after { right: 9px; border-left: 0; }
-.selo { position: absolute; left: 50%; top: 2px; width: 78px; height: 78px; margin-left: -39px; border-radius: 50%; z-index: 2; pointer-events: none;
-  display: grid; place-items: center; background: radial-gradient(circle at 50% 38%, #4a3213, #130c06 72%);
-  border: 2px solid var(--ouro-forte); box-shadow: 0 0 0 3px #0a0705, 0 0 22px rgba(240, 190, 90, .7); animation: chega .6s cubic-bezier(.2, .9, .3, 1.15) both; }
-.selo svg { width: 60px; height: 60px; }
-.pupila { transform-origin: 32px 20px; animation: pupila 7s ease-in-out infinite; }
-.palpebra { transform-origin: 32px 0; transform: scaleY(0); animation: piscar 5.5s infinite; }
-@keyframes pupila { 0%, 100% { transform: scaleX(1); } 45% { transform: scaleX(2.6); } 55% { transform: scaleX(2.6); } }
-@keyframes piscar { 0%, 91%, 100% { transform: scaleY(0); } 94% { transform: scaleY(.5); } 95.5% { transform: scaleY(.5); } }
-h1 { margin: 2px 0 0; font: normal 32px/1.1 var(--sc); letter-spacing: 1px; color: var(--ouro-forte); text-shadow: 0 2px 0 #000, 0 0 18px rgba(240, 190, 90, .55); }
-.faixa { margin: 7px 0 0; font: normal 20px/1.25 var(--sc); letter-spacing: .5px; color: var(--verde); text-shadow: 0 1px 0 #000, 0 0 14px rgba(95, 240, 76, .45); }
-ol { margin: 14px 0 0; padding: 0; list-style: none; text-align: left; width: 100%; display: flex; flex-direction: column; gap: 9px; }
-li { padding: 8px 13px 9px; background: rgba(0, 0, 0, .42); border: 1px solid var(--bronze); font-size: 16px; line-height: 1.28; }
-li b { display: block; margin-bottom: 1px; font: normal 18px/1.2 var(--sc); letter-spacing: .3px; color: var(--ouro-forte); }
-li.forte { border-color: var(--ouro-forte); background: rgba(120, 70, 10, .28); }
-li u { text-decoration: none; color: #fff; border-bottom: 1px solid var(--ouro-forte); }
-button { -webkit-app-region: no-drag; font-family: var(--sc); font-weight: normal; cursor: pointer; }
-button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
-#aceitar { margin-top: auto; padding: 11px 58px 14px; font-size: 25px; line-height: 1.1; letter-spacing: 1px; color: #1a1107;
-  background: linear-gradient(180deg, #ffe9ae, #cf9e45); border: 1px solid #000; box-shadow: 0 0 0 1px var(--ouro-forte), 0 0 22px rgba(240, 190, 90, .6); animation: chama 2.2s ease-in-out infinite; }
-#aceitar:hover { filter: brightness(1.12); } #aceitar:active { transform: translateY(2px); }
-.pe { margin-top: 12px; display: flex; gap: 26px; }
-.pe button { background: none; border: 0; padding: 3px 2px; font-size: 16px; letter-spacing: .4px; color: var(--ouro); border-bottom: 1px solid var(--bronze); }
-.pe button:hover { color: #fff; border-color: var(--ouro-forte); }
-@keyframes chega { from { opacity: 0; transform: translateY(-24px) scale(.95); } to { opacity: 1; transform: none; } }
-@keyframes chama { 50% { box-shadow: 0 0 0 1px var(--ouro-forte), 0 0 40px rgba(255, 210, 110, .95); } }
-@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+.janela .moldura { height: calc(100vh - 20px) !important; padding: 22px 28px 20px; -webkit-app-region: drag; }
+.janela .cima .olho { width: 56px; height: 56px; }
+.janela h1 { font-size: 26px; }
+ol { flex: 1; display: flex; flex-direction: column; justify-content: center; margin: 12px 0; }
+li { display: flex; align-items: center; gap: 16px; padding: 11px 16px; border-top: 1px solid var(--veio); text-wrap: pretty; }
+li b { display: block; margin-bottom: 2px; font-size: 16px; }
+li > div { flex: 1; }
+.ver { flex: none; color: var(--mel-claro); background: var(--brasa-fundo); border-color: var(--brasa-borda); }
+.ver:hover { color: var(--luz); border-color: var(--mel); background: rgb(255 150 60 / .26); }
+.ver .i { width: 14px; height: 14px; }
+li.forte { display: block; padding: 14px 16px; margin-bottom: 6px; border: 1px solid var(--brasa-borda); border-radius: var(--raio-g); background: var(--brasa-fundo); }
+li.forte b { color: var(--mel-claro); }
+li.forte + li { border-top: 0; }
+li u { text-decoration: none; font-weight: 700; color: var(--luz); }
+#aceitar { align-self: center; min-height: 48px; padding: 0 56px; font-size: 18px; }
+.pe { display: flex; justify-content: center; gap: 10px; margin-top: 12px; }
 </style>
 </head>
-<body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <defs>
-    <radialGradient id="iris" cx="50%" cy="50%" r="55%">
-      <stop offset="0" stop-color="#fff1b8"/>
-      <stop offset=".35" stop-color="#f0c060"/>
-      <stop offset=".75" stop-color="#d9824a"/>
-      <stop offset="1" stop-color="#7a2e0c"/>
-    </radialGradient>
-    <clipPath id="formato"><path d="M2 20 Q32 -6 62 20 Q32 46 2 20 Z"/></clipPath>
-    <symbol id="olho-desenho" viewBox="0 0 64 40">
-      <path d="M2 20 Q32 -6 62 20 Q32 46 2 20 Z" fill="#0c0804" stroke="#c8aa6e" stroke-width="2"/>
-      <g clip-path="url(#formato)">
-        <!-- o globo (íris, pupila e brilho) anda junto: com um aviso aberto ao lado, o olho OLHA pra ele (--olhar) -->
-        <g class="globo">
-          <circle cx="32" cy="20" r="15" fill="url(#iris)"/>
-          <ellipse class="pupila" cx="32" cy="20" rx="3.2" ry="13" fill="#050300"/>
-          <circle cx="37" cy="14" r="2.6" fill="#fff" opacity=".85"/>
-        </g>
-        <rect class="palpebra" x="0" y="-2" width="64" height="44" fill="#120d08"/>
-      </g>
-    </symbol>
-  </defs>
-</svg>
-<div class="selo"><svg><use href="#olho-desenho"/></svg></div>
-<div id="cartao">
-  <h1>Termos de uso</h1>
-  <div class="faixa">Leia antes de usar o Olho de Gato</div>
+<body class="janela solta">
+<div class="moldura">
+  <header class="cima"><img class="olho" src="ui/olho.png" alt=""><h1>Termos de uso<small>Ver na íntegra abre a regra oficial da GGG, em inglês, no ponto certo.</small></h1></header>
   <ol>
     <li class="forte"><b>Você usa por sua conta e risco</b>Quem fez o Olho de Gato <u>não se responsabiliza por banimento</u>, suspensão, perda de conta ou de item, nem por qualquer outra punição no jogo.</li>
-    <li><b>A GGG não aprova nenhum programa de terceiros</b>Ele foi feito para seguir a regra dela: uma tecla, uma leitura da tela. Mas quem decide sobre a sua conta é a GGG, e a regra pode mudar. Ninguém pode prometer risco zero.</li>
-    <li><b>Novo: a busca salva aperta tecla por você</b>Um clique seu cola o texto na caixa de procurar do jogo, uma vez. A GGG não disse se isso pode. Na dúvida, não use as buscas salvas.</li>
-    <li><b>Não é um programa oficial</b>É feito por fã, sem ligação com a Grinding Gear Games.</li>
-    <li><b>É grátis e sem garantia</b>Preço e dica podem errar: confira antes de comprar ou vender.</li>
+    <li><div><b>A GGG não aprova nenhum programa de terceiros</b>Ele foi feito para seguir a regra dela, mas quem decide sobre a sua conta é a GGG, e a regra pode mudar. Ninguém pode prometer risco zero.</div><button class="botao peq ver" type="button" data-regra="geral">Ver na íntegra<svg class="i" viewBox="0 0 16 16"><path d="M6.5 3.5H3.5v9h9v-3M9 2.5h4.5V7M13 3 7.5 8.5"/></svg></button></li>
+    <li><div><b>O que ele lê</b>A tela, uma vez a cada tecla que você aperta. O item que você copia com Ctrl+C. E o registro do jogo (Client.txt), pra seguir os Atos e contar os Mapas. Ele não manda nada sobre você pra quem fez.</div><button class="botao peq ver" type="button" data-regra="leitura">Ver na íntegra<svg class="i" viewBox="0 0 16 16"><path d="M6.5 3.5H3.5v9h9v-3M9 2.5h4.5V7M13 3 7.5 8.5"/></svg></button></li>
+    <li><div><b>A busca salva aperta tecla por você</b>Um clique seu cola o texto na caixa de procurar do jogo, uma vez. A GGG não disse se isso pode. Na dúvida, não use as buscas salvas.</div><button class="botao peq ver" type="button" data-regra="macro">Ver na íntegra<svg class="i" viewBox="0 0 16 16"><path d="M6.5 3.5H3.5v9h9v-3M9 2.5h4.5V7M13 3 7.5 8.5"/></svg></button></li>
+    <li><div><b>Não é oficial, é grátis e não tem garantia</b>É feito por fã, sem ligação com a Grinding Gear Games. Preço e dica podem errar: confira antes de comprar ou vender.</div></li>
   </ol>
-  <button id="aceitar" type="button">Li e aceito</button>
-  <div class="pe"><button id="completos" type="button">Ler os termos completos</button><button id="recusar" type="button">Não aceito: fechar</button></div>
+  <button class="botao forte" id="aceitar" type="button">Li e aceito</button>
+  <div class="pe"><button class="botao" id="completos" type="button">Ler os termos completos</button><button class="botao" id="recusar" type="button">Não aceito: fechar</button></div>
 </div>
+<script src="idioma.js"></script>
 <script src="termos.js"></script>
 </body>
 </html>

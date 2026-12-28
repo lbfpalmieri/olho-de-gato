@@ -1,0 +1,158 @@
+/* Olho de Gato: o tema de todas as telas ("Brasa no Ferro", 28/12).
+   A referência é o próprio ícone: um olho em brasa preso num aro de ferro. Daí saem as duas famílias de cor: o ferro (as
+   superfícies, cinza quente, quase preto) e a brasa (o que se clica, o que está escolhido e o preço). Nada além disso brilha.
+   Letra: Manrope em tudo o que se lê e Sora nos títulos e nos preços (fontes/, licença OFL).
+   Regra de botão, sem exceção: o que se clica TEM CARA DE BOTÃO (.botao, .seg, .marca ou linha com seta). Texto solto
+   clicável não existe. Um só botão cheio (.forte) por quadro: o que a pessoa mais provavelmente quer. */
+@font-face { font-family: "Manrope"; font-weight: 500; src: url("fontes/manrope-500.woff2") format("woff2"); }
+@font-face { font-family: "Manrope"; font-weight: 600; src: url("fontes/manrope-600.woff2") format("woff2"); }
+@font-face { font-family: "Manrope"; font-weight: 700; src: url("fontes/manrope-700.woff2") format("woff2"); }
+@font-face { font-family: "Manrope"; font-weight: 800; src: url("fontes/manrope-800.woff2") format("woff2"); }
+@font-face { font-family: "Sora"; font-weight: 600; src: url("fontes/sora-600.woff2") format("woff2"); }
+@font-face { font-family: "Sora"; font-weight: 700; src: url("fontes/sora-700.woff2") format("woff2"); }
+
+:root {
+  /* o ferro: superfícies e bordas */
+  --noite: #0c0a0b;
+  --ferro: #161314;
+  --ferro-alto: #221d1f;
+  --ferro-claro: #30292b;
+  --veio: #3d3537;
+  --aro: #6a5d59;
+  /* a brasa: o que é ação, escolha ou preço */
+  --mel: #ffab4a;
+  --mel-claro: #ffd6a1;
+  --luz: #fff8f0;
+  --brasa-fundo: rgb(255 150 60 / .15);
+  --brasa-borda: rgb(255 160 72 / .5);
+  --g-brasa: linear-gradient(180deg, #ffc476, #f99433);
+  --na-brasa: #2b1300;
+  --oliva: #c0c866;
+  /* texto: tudo com contraste de 4,5 ou mais em cima do ferro */
+  --texto: #f1ebe6;
+  --texto-2: #c3b9b3;
+  --texto-3: #9c918b;
+  /* o que as cores do jogo já querem dizer */
+  --unico: #ee9355;
+  --raro: #f5e37c;
+  --magico: #a9acff;
+  --missao: #79dd74;
+  --gema: #4cc9c0;
+  --moeda: #d6c7a4;
+  --normal: #dcd6d0;
+  --perigo: #ff7c68;
+  /* letra */
+  --titulo: "Sora", "Segoe UI", sans-serif;
+  --corpo: "Manrope", "Segoe UI", sans-serif;
+  /* forma e movimento */
+  --raio: 8px;
+  --raio-g: 12px;
+  --suave: cubic-bezier(.22, 1, .36, 1);
+  --rapido: 140ms;
+  --normal-t: 240ms;
+  --sombra: 0 1px 2px rgb(0 0 0 / .6), 0 2px 8px rgb(0 0 0 / .6); /* não pode passar da folga da janela (8 a 10 px): passou, fica cortada numa linha reta */
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: transparent; }
+body {
+  font-family: var(--corpo); font-weight: 500; font-size: 15px; line-height: 1.42; color: var(--texto);
+  font-variant-numeric: lining-nums tabular-nums;
+  user-select: none; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+}
+button, input, textarea, select { font: inherit; color: inherit; letter-spacing: inherit; }
+ul, ol { list-style: none; }
+b, strong { font-weight: 700; color: var(--luz); }
+
+/* ---------- o olho ---------- */
+.olho { flex: none; overflow: visible; }
+.fenda-olho { transform-box: view-box; transform-origin: 64px 64px; transform: translateX(var(--olhar, 0px)) scaleX(var(--abre, 1)); transition: transform var(--normal-t) var(--suave); }
+.fenda-brilho { opacity: .85; transition: opacity var(--normal-t) var(--suave); }
+
+/* ---------- ícones (os desenhos estão no index.html; nas outras janelas, dentro da própria página) ---------- */
+.i { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- o botão: um jeito só, no programa inteiro ---------- */
+.botao, .fechar {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; padding: 0 16px; cursor: pointer; white-space: nowrap;
+  font: 700 14px/1.2 var(--corpo); color: var(--texto); background: var(--ferro-claro); border: 1px solid #4b4144; border-radius: var(--raio); -webkit-app-region: no-drag;
+  transition: transform var(--rapido) var(--suave), border-color var(--rapido), color var(--rapido), background-color var(--rapido), filter var(--rapido);
+}
+.botao:hover, .fechar:hover { color: var(--luz); background: #3c3437; border-color: #7a6a68; }
+.botao:active, .fechar:active { transform: scale(.97); }
+.botao.forte { color: var(--na-brasa); background: var(--g-brasa); border-color: transparent; box-shadow: inset 0 1px 0 rgb(255 255 255 / .4); }
+.botao.forte:hover { color: #1c0b00; filter: brightness(1.07); }
+.botao.peq { min-height: 30px; padding: 0 12px; font-size: 13px; }
+.botao.quieto { color: var(--mel-claro); background: var(--ferro-alto); border-color: var(--brasa-borda); box-shadow: none; cursor: default; }
+.botao[disabled] { opacity: .42; cursor: default; pointer-events: none; }
+.fechar, .botao.ico { width: 36px; padding: 0; }
+.botao.ico.peq { width: 30px; }
+
+/* ---------- escolher um de vários: as abas, as vistas, o ato, o jeito de buscar ---------- */
+.seg { display: flex; gap: 3px; padding: 3px; background: var(--noite); border: 1px solid var(--veio); border-radius: 10px; }
+.seg > * {
+  flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 30px; padding: 0 12px; cursor: pointer; white-space: nowrap;
+  font: 700 13.5px/1.2 var(--corpo); color: var(--texto-2); background: none; border: 1px solid transparent; border-radius: 7px;
+  transition: color var(--rapido), background-color var(--rapido), border-color var(--rapido);
+}
+.seg > *:hover { color: var(--luz); background: var(--ferro-alto); }
+.seg > .on, .seg > [aria-pressed="true"] { color: var(--mel-claro); background: var(--brasa-fundo); border-color: var(--brasa-borda); }
+
+/* ---------- teclas escritas no texto ---------- */
+kbd {
+  display: inline-block; padding: 1px 7px 2px; font: 700 .9em/1.4 var(--corpo); color: var(--luz); white-space: nowrap;
+  background: var(--ferro-claro); border: 1px solid #4b4144; border-bottom-width: 2px; border-radius: 6px;
+}
+
+/* ---------- janelas do programa (ajustes, teclas, buscas, termos, versão nova, recado) ---------- */
+body.janela { overflow: hidden; background: var(--ferro); }
+.janela .moldura {
+  position: relative; display: flex; flex-direction: column; height: 100vh; padding: 18px 22px 18px;
+  background: radial-gradient(70% 200px at 0 0, rgb(255 120 30 / .13), transparent), var(--ferro);
+  border: 1px solid var(--aro); box-shadow: inset 0 0 0 1px #000;
+}
+.janela.solta { background: transparent; }
+.janela.solta .moldura { height: auto; margin: 10px; border-radius: var(--raio-g); box-shadow: inset 0 0 0 1px #000, var(--sombra); }
+.janela .cima { display: flex; align-items: center; gap: 13px; -webkit-app-region: drag; }
+.janela .cima .olho { width: 42px; height: 42px; }
+.janela h1 { flex: 1; min-width: 0; font: 600 22px/1.2 var(--titulo); color: var(--luz); text-wrap: balance; }
+.janela h1 small { display: block; margin-top: 5px; font: 500 15px/1.35 var(--corpo); color: var(--texto-2); }
+.janela .sobre { color: var(--texto-2); text-wrap: pretty; }
+.janela .baixo { display: flex; align-items: center; gap: 10px; margin-top: auto; padding-top: 14px; }
+.janela .baixo .recado { flex: 1; min-width: 0; }
+
+/* uma linha de ajuste: o nome (e a explicação) à esquerda, a escolha à direita. .larga = a escolha embaixo, na largura toda */
+.linha { display: flex; align-items: center; gap: 18px; min-height: 60px; padding: 11px 0; border-top: 1px solid var(--veio); }
+.linha:first-child { border-top: 0; }
+.linha > div:first-child { flex: 1; min-width: 0; font-weight: 700; color: var(--luz); }
+.linha small { display: block; margin-top: 2px; font-size: 13.5px; font-weight: 500; line-height: 1.4; color: var(--texto-2); text-wrap: pretty; }
+.linha.larga { display: block; }
+.linha.larga > .seg { margin-top: 9px; }
+
+/* liga e desliga */
+.liga { position: relative; flex: none; width: 50px; height: 28px; background: var(--noite); border: 1px solid var(--aro); border-radius: 14px; cursor: pointer; transition: border-color var(--rapido), background-color var(--rapido); }
+.liga::before { content: ""; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--texto-3); transition: transform var(--normal-t) var(--suave), background-color var(--rapido); }
+.liga:hover { border-color: var(--mel); }
+.liga[aria-checked="true"] { background: #f99a3c; border-color: #ffc476; }
+.liga[aria-checked="true"]::before { background: #fff8f0; transform: translateX(22px); }
+
+/* caixa de texto e lista de escolha */
+.campo { width: 100%; min-height: 36px; padding: 0 12px; color: var(--luz); background: var(--noite); border: 1px solid var(--veio); border-radius: var(--raio); user-select: text; transition: border-color var(--rapido); }
+.campo:hover { border-color: var(--aro); }
+.campo:focus { outline: none; border-color: var(--mel); }
+.campo::placeholder { color: #8f847e; }
+select.campo { width: auto; max-width: 340px; padding-right: 6px; font-weight: 700; cursor: pointer; user-select: none; }
+option { color: var(--texto); background: var(--ferro-alto); }
+
+/* a frase que responde ao que a pessoa fez */
+#recado { color: var(--texto-2); }
+#recado.bom { color: var(--missao); } #recado.ruim { color: var(--perigo); }
+
+:focus-visible { outline: 2px solid var(--mel); outline-offset: 2px; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: #51474a; border: 3px solid var(--ferro); border-radius: 6px; }
+::-webkit-scrollbar-thumb:hover { background: #7a6a68; }
+::selection { background: var(--mel); color: var(--na-brasa); }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important; } }
+body.calmo *, body.calmo *::before, body.calmo *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important; }

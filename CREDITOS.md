@@ -1,5 +1,9 @@
 # Créditos
 
+## O olho
+
+O olho do ícone e do painel foi gerado por IA (Google Gemini) e ajustado pelo Buzi.
+
 ## Path of Exile 2
 
 As molduras do painel, os ícones, os nomes e os textos do jogo pertencem à Grinding Gear Games.
@@ -45,7 +49,7 @@ Escrito em português a partir do próprio jogo e destas fontes: poe2db, poe2wik
 
 ## Fontes de letra
 
-[Alegreya e Alegreya SC](https://github.com/huertatipografica/Alegreya), da Huerta Tipográfica, licença SIL Open Font License 1.1 (texto em `app/fontes/OFL.txt`).
+[Manrope](https://github.com/sharanda/manrope) e [Sora](https://github.com/sora-xor/sora-font), licença SIL Open Font License 1.1 (texto em `app/fontes/OFL.txt`).
 
 ## Feito com
 

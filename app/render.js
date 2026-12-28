@@ -3,16 +3,15 @@ const G = window.GUIA || { atos: {}, nomes: {}, arvore: [] };
 const $ = (id) => document.getElementById(id);
 
 let est = { vistas: [], conquistas: [] };
-let modo = { mover: false, compacto: false, recolhido: false };
+let modo = { mover: false, recolhido: false };
+let fechados = new Set(); // os quadros que a pessoa fechou clicando no título (abas Mapas e Preços)
 let previa = null;
-let previaTimer = null;
 let ultimaChave = '';
 let ehPrint = false;
 // progresso do personagem: feitos[id] = 'm' (você marcou), 'o' (o jogo mostrou), 0 (você desmarcou)
 let prog = { feitos: {}, atual: {} };
 let persoCarregado = undefined;
-let faltou = null;      // ato aberto na lista "o que falta" (null = fechada)
-let faltouIds = null;   // tarefas que faltavam quando a lista abriu (o que você marcar fica riscado, pra poder desfazer)
+let faltouIds = null;   // tarefas que faltavam quando a lista "O que falta" abriu (o que você marcar fica riscado, pra poder desfazer)
 const avisados = new Set(); // atos anteriores que já ganharam o aviso "ficou faltando" nesta sessão
 // aba "Preços" (price check)
 let aba = 'atos';
@@ -26,6 +25,10 @@ let invAtual = null;       // preços no inventário (pelo desenho de cada casa)
 let precosLigado = true;
 // ajuste do filtro da busca no trade: { ref, origem, aberto, linhas: [{ ativo, min }], buscando, erro }
 let ajuste = null;
+let verMods = false;       // a lista dos mods do último item (tier e rolagem) aberta
+let diario = null;         // diário de mapas (mapas.js): null = desligado nos Ajustes
+let perigos = new Set();   // mods de waystone que você marcou como perigosos
+let versao = '';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const fmt = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`(.+?)`/g, '<span class="k">$1</span>');
@@ -80,7 +83,8 @@ function atoAtual() {
 function nomeDe(id) {
   const r = acharArea(id);
   if (r) return r.a.nome;
-  return (G.nomes && G.nomes[id] && G.nomes[id].nome) || id;
+  const n = (G.nomes && G.nomes[id] && G.nomes[id].nome) || id;
+  return ehMapa(id) && n === id ? id.replace(/^Map/, '').replace(/_.*$/, '').replace(/([a-z])([A-Z])/g, '$1 $2') : n; // mapa sem nome no guia: MapVaalFoundry vira Vaal Foundry
 }
 
 // ---------- progresso: o que já foi feito ----------
@@ -212,7 +216,7 @@ function aoOcr(d) {
     for (const [q, m] of Object.entries(ato.missoes || {})) titulos.push([`${n}:${q}`, norm(m.nome)]);
     for (const ig of ato.ignorar || []) ignorar.push(norm(ig));
   }
-  const naoAchei = () => { if (!ehPrint) toast('<b>Missões</b><br>Não achei a lista de missões na tela. Ela fica embaixo do minimapa, e o jogo precisa estar em inglês.', 'dica', 7000); };
+  const naoAchei = () => { if (!ehPrint) toast('<b>Missões</b><br>Não achei a lista de missões na tela. Ela fica embaixo do minimapa, e o jogo precisa estar em inglês.', 'dica so-pt', 7000); };
   if (!titulos.length || !linhas.length) { naoAchei(); return; }
 
   // separa o texto por missão: cada passo fica logo embaixo do título da missão.
@@ -236,7 +240,7 @@ function aoOcr(d) {
     ultimoY = l.y; ultimaAceita = true;
   }
   if (!abertas.size) { naoAchei(); return; }
-  if (!ehPrint) toast(`<b>Missões lidas</b><br>${abertas.size === 1 ? '1 missão na tela' : `${abertas.size} missões na tela`}: o guia foi atualizado.`, 'dica', 4000);
+  if (!ehPrint) toast(`<b>Missões lidas</b><br>${abertas.size === 1 ? '1 missão na tela' : `${abertas.size} missões na tela`}: o guia foi atualizado.`, 'dica so-pt', 4000);
 
   const novas = [];
   let mudou = false;
@@ -286,114 +290,96 @@ function aoOcr(d) {
     for (const k of completas) {
       const { q, ato } = partes(k);
       const m = ato.missoes[q];
-      if (novas.some((t) => t.q === q && numAtoDaTarefa(t) === partes(k).atoN)) toast(`<b>Missão concluída ✓</b><br>${esc(m.nome)}${m.premio ? ` · <span class="premio">${esc(m.premio)}</span>` : ''}`, 'dica', 9000);
+      if (novas.some((t) => t.q === q && numAtoDaTarefa(t) === partes(k).atoN)) toast(`<b>Missão concluída ✓</b><br>${esc(m.nome)}${m.premio ? ` · <span class="premio">${esc(m.premio)}</span>` : ''}`, 'dica so-pt', 9000);
     }
   }
-  subApp();
+  nomeDaAba();
 }
 
 // ---------- pedaços de tela ----------
-// o emoji ficou só como referência no código: no visual do jogo o título vai sem ele
-function cartao(cls, _emoji, titulo, corpo, extra, expl) {
-  const t = titulo.charAt(0) + titulo.slice(1).toLowerCase(); // a fonte de versaletes faz o resto, como no jogo
-  return `<div class="cartao ${cls}"><h3>${esc(t)}${extra ? `<span class="extra">${extra}</span>` : ''}</h3>${expl && !modo.compacto ? `<div class="expl">${expl}</div>` : ''}${corpo}</div>`;
+const ic = (nome) => `<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-${nome}"/></svg>`;
+const marca = (sim) => `<span class="marca${sim ? ' on' : ''}">${ic('ok')}</span>`;
+// quadro: ícone (os desenhos estão no index.html), título, conteúdo e uma palavra à direita
+function cartao(cls, icone, titulo, corpo, extra) {
+  return `<section class="cartao ${cls}"><h3>${icone ? ic(icone) : ''}${esc(titulo)}${extra ? `<span class="extra">${extra}</span>` : ''}</h3>${corpo}</section>`;
 }
-// chefe = placa de monstro único do jogo, com a barra de vida embaixo
-function cartaoChefe(b, compacto) {
-  const placa = `<div class="placa"><i class="pe"></i><i class="rep"></i><i class="meio"></i><i class="rep"></i><i class="pd"></i><span class="nome">${esc(b.nome)}</span></div><div class="vida"></div>`;
-  return `<div class="cartao c-chefe">${placa}${compacto ? '' : `<div class="expl">como ele ataca e como escapar</div>${lista(b.dicas || [])}`}</div>`;
+// quadro que abre e fecha no título. chave = o nome dele na lista guardada dos fechados
+const soNoItem = new Set(), itemNaFrente = () => aba === 'precos' && !!precoAtual && precoAtual.fonte === 'trade' && !!precoAtual.ref;
+const estaFechado = (k) => (k.startsWith('abre') ? !abertos.has(k) : fechados.has(k) || (itemNaFrente() && !soNoItem.has(k)));
+const abertos = new Set(); // os que nascem fechados ("abre...") e a pessoa abriu
+function dobra(chave, cls, icone, titulo, corpo, extra) {
+  const f = estaFechado(chave);
+  return `<section class="cartao ${cls} dobra${f ? ' fechado' : ''}"><h3 class="clic" data-dobra="${chave}">${icone ? ic(icone) : ''}${esc(titulo)}${extra ? `<span class="extra">${extra}</span>` : ''}${ic('seta').replace('class="i"', 'class="i vira"')}</h3>${f ? '' : corpo}</section>`;
 }
-const lista = (itens, ord) => {
-  const t = ord ? 'ol' : 'ul';
-  return `<${t}>${itens.map((i) => `<li>${fmt(typeof i === 'string' ? i : i.t)}</li>`).join('')}</${t}>`;
-};
+const lista = (itens) => `<ul class="pontinhos">${itens.map((i) => `<li>${fmt(typeof i === 'string' ? i : i.t)}</li>`).join('')}</ul>`;
 
-// lista de tarefas da área: losango com número (ou ✓), texto, selo do prêmio e explicação embaixo
-function listaTarefas(itens, atoN) {
-  const ato = G.atos[atoN] || {};
-  const missoes = ato.missoes || {};
-  const atuais = new Set(Object.values(prog.atual || {}));
+// lista de tarefas: a caixinha, o texto, o prêmio e a explicação. A linha inteira marca.
+// curta (na lista "O que falta") = a explicação fica atrás do botão com a setinha
+function listaTarefas(itens, atoN, curta) {
+  const missoes = (G.atos[atoN] || {}).missoes || {};
   const tarefas = itens.filter((x) => !x.nota);
-  const proxima = tarefas.find((t) => !estaFeito(t, atoN));
-  const comSelo = new Set(); // o selo do prêmio aparece uma vez por missão, na primeira tarefa que falta
-  let n = 0;
+  const atuais = new Set(Object.values(prog.atual || {}));
+  const proxima = curta ? null : tarefas.find((t) => !estaFeito(t, atoN) && atuais.has(t.id)) || tarefas.find((t) => !estaFeito(t, atoN));
+  const comSelo = new Set(); // o prêmio aparece uma vez por missão, na primeira tarefa que falta
   const lis = itens.map((it) => {
-    if (it.nota) return `<li class="nota">${fmt(it.t)}</li>`;
-    n++;
-    const feito = estaFeito(it, atoN);
-    const agora = !feito && atuais.has(it.id);
-    const cls = ['tarefa', 'clic', feito ? 'feito' : '', agora ? 'agora' : '', !feito && it === proxima ? 'proxima' : '', it.q && it.q !== 'main' && !it.opc ? 'vale' : '', it.opc ? 'opc' : ''].filter(Boolean).join(' ');
-    const m = missoes[it.q];
-    const premio = m && m.premio && !comSelo.has(it.q);
+    if (it.nota) return `<li class="nota">${ic('info')}<span>${fmt(it.t)}</span></li>`;
+    const feito = estaFeito(it, atoN), aberta = curta && explicadas.has(it.id);
+    const m = missoes[it.q], premio = m && m.premio && !comSelo.has(it.q);
     if (!feito && premio) comSelo.add(it.q);
-    const selo = feito ? '' : it.selo ? `<span class="selo">${esc(it.selo)}</span>` : it.opc ? '<span class="selo opc">opcional</span>' : premio ? `<span class="selo">${esc(m.premio)}</span>` : '';
-    const mostrarD = it.d && !feito && (!modo.compacto || it === proxima || agora);
-    const marca = agora ? '<span class="agora-tag">agora</span>' : '';
-    return `<li class="${cls}" data-id="${esc(it.id)}"><i class="caixa">${feito ? '✓' : n}</i><span class="tt">${fmt(it.t)}${selo}${marca}</span>${mostrarD ? `<span class="d">${fmt(it.d)}</span>` : ''}</li>`;
+    const selo = feito ? '' : it.selo ? `<span class="selo">${esc(it.selo)}</span>` : it.opc && !curta ? '<span class="selo opc">opcional</span>' : premio ? `<span class="selo">${esc(m.premio)}</span>` : '';
+    const cls = ['tarefa', 'clic', feito ? 'feito' : '', it === proxima ? 'proxima' : '', aberta ? 'aberta' : ''].filter(Boolean).join(' ');
+    const temD = it.d && !feito;
+    return `<li class="${cls}" data-id="${esc(it.id)}">${marca(feito)}<span class="tt">${fmt(it.t)}${selo ? ` ${selo}` : ''}</span>${temD && curta ? `<span class="botao ico peq abre clic" data-explica="${esc(it.id)}" title="${aberta ? 'Fechar a explicação' : 'Ver a explicação'}">${ic('seta')}</span>` : ''}${temD && (!curta || aberta) ? `<span class="d">${fmt(it.d)}</span>` : ''}</li>`;
   });
-  const feitas = tarefas.filter((t) => estaFeito(t, atoN)).length;
-  return { html: `<ol class="tarefas">${lis.join('')}</ol>`, feitas, total: tarefas.length };
+  return `<ul class="tarefas">${lis.join('')}</ul>`;
 }
+const explicadas = new Set(); // tarefas com a explicação aberta na lista "O que falta"
 
 function itemRecompensa(r) {
-  if (typeof r === 'string') return `<li>${fmt(r)}</li>`;
-  return `<li>${fmt(r.t)}${r.perm ? '<span class="perm">PERMANENTE</span>' : ''}${r.escolha ? `<br><span class="escolha">➜ ${fmt(r.escolha)}</span>` : ''}</li>`;
+  if (typeof r === 'string') return `<li>${ic('premio')}<span class="txt">${fmt(r)}</span></li>`;
+  return `<li>${ic('premio')}<span class="txt">${fmt(r.t)}${r.perm ? ' <span class="selo">permanente</span>' : ''}${r.escolha ? `<div class="escolha">Escolha: ${fmt(r.escolha)}</div>` : ''}</span></li>`;
 }
-// permanentes do ato com ✓ quando a missão (ou a tarefa) daquele prêmio já foi feita
+// permanentes do ato: com ✓ quando a missão (ou a tarefa) daquele prêmio já foi feita
 function itemPermanente(r, atoN) {
   let feito = false;
   if (r.q) { const ts = tarefasDoAto(atoN).filter((t) => t.q === r.q); feito = ts.length > 0 && ts.every((t) => estaFeito(t, atoN)); }
   if (r.tarefa) { const x = tarefaPorId(r.tarefa); feito = !!(x && estaFeito(x.t, x.ato)); }
-  return `<li class="${feito ? 'feito' : ''}">${feito ? '<span class="ok">✓</span> ' : ''}${fmt(r.t)}${r.perm && !feito ? '<span class="perm">PERMANENTE</span>' : ''}</li>`;
+  return `<li class="${feito ? 'feito' : ''}">${ic(feito ? 'ok' : 'premio')}<span class="txt">${fmt(r.t)}</span></li>`;
 }
 
+// o ato numa linha: um pedaço por área, e quanto já foi feito
 function trilha(atoN, aqui) {
-  const ato = G.atos[atoN];
-  if (!ato || !ato.ordem) return '';
-  let h = '';
-  ato.ordem.forEach((id, i) => {
-    const visto = vistoArea(ato, id);
-    const cls = ['ponto'];
-    if (visto) cls.push('vista');
-    if (ato.areas[id] && ato.areas[id].tipo === 'cidade') cls.push('cidade');
-    if (id === aqui) cls.push(previa ? 'previa' : 'aqui');
-    if (i > 0) h += `<div class="linha ${visto ? 'vista' : ''}"></div>`;
-    h += `<div class="${cls.join(' ')}" title="${esc(nomeDe(id))}"></div>`;
-  });
-  return h;
+  const ato = G.atos[atoN], p = pctAto(atoN);
+  if (!ato || !ato.ordem || !p) return '';
+  const pontos = ato.ordem.map((id) => `<i class="ponto${id === aqui ? (previa ? ' previa' : ' aqui') : vistoArea(ato, id) ? ' vista' : ''}" title="${esc(nomeDe(id))}"></i>`).join('');
+  return `<div class="pontos">${pontos}</div><span><b>${p.p}%</b> do Ato ${atoN}</span>`;
 }
 
+// um texto corrido vira uma frase por linha (ponto final fora de parênteses, seguido de maiúscula)
+const frases = (t) => t.split(/(?<=[.!?])\s+(?=[A-ZÀ-Ú+*])/).filter(Boolean);
+// a vista "Ato inteiro": a dica, os prêmios que ficam pra sempre e as áreas na ordem (clicar numa abre o guia dela)
 function resumoAto(atoN, aquiId) {
   const ato = G.atos[atoN];
   if (!ato) return '';
   let h = '';
-  if (ato.dica) h += cartao('c-alerta', '💡', 'DICA DO ATO', `<p>${fmt(ato.dica)}</p>`);
-  if (ato.permanentes && ato.permanentes.length) {
-    h += cartao('c-recompensa', '★', 'PRÊMIOS DO ATO (não perca)', `<ul class="perms">${ato.permanentes.map((r) => itemPermanente(r, atoN)).join('')}</ul>`, '', 'o que fica pra sempre no personagem · ✓ = já pegou');
-  }
+  if (ato.permanentes && ato.permanentes.length) h += cartao('c-premio', '', 'Prêmios que ficam pra sempre', `<ul class="linhas">${ato.permanentes.map((r) => itemPermanente(r, atoN)).join('')}</ul>`);
+  if (ato.dica) h += cartao('c-dica', '', 'Bom saber', lista(frases(ato.dica)));
   if (ato.ordem) {
-    let ref = ato.ordem.indexOf(aquiId);
-    if (ref < 0) ref = Math.max(0, ato.ordem.findIndex((id) => !vistoArea(ato, id)));
     const itens = ato.ordem.map((id, n) => {
-      const a = ato.areas[id] || {};
-      const visto = vistoArea(ato, id);
-      const ts = [...(a.fazer || []), ...((a.variante && a.variante.fazer) || [])].filter((t) => !t.nota && !t.opc);
-      const falta = ts.filter((t) => !estaFeito(t, atoN)).length;
-      const pend = visto && falta && id !== aquiId ? ` <span class="falta">· falta ${falta}</span>` : '';
-      const c = [id === aquiId ? 'agora' : visto && !falta ? 'feito' : '', n > ref + 4 ? 'longe' : ''].join(' ').trim();
-      return `<li class="${c}" data-n="${n + 1}">${esc(a.nome || id)}${a.curto ? ` <span class="curto">· ${esc(a.curto)}</span>` : ''}${pend}</li>`;
+      const a = ato.areas[id] || {}, visto = vistoArea(ato, id);
+      const falta = tarefasDaArea(a).filter((t) => !t.opc && !estaFeito(t, atoN)).length;
+      const pronto = visto && !falta && id !== aquiId, sub = [a.curto ? esc(a.curto) : '', visto && falta && id !== aquiId ? `<span class="sobra">falta ${falta}</span>` : ''].filter(Boolean).join(' · ');
+      return `<li class="clic ${id === aquiId ? 'agora' : pronto ? 'feito' : ''}" data-area="${esc(id)}"><span class="n">${pronto ? ic('ok') : n + 1}</span><span class="txt">${esc(a.nome || id)}${sub ? `<small>${sub}</small>` : ''}</span>${ic('seta').replace('class="i"', 'class="i ir"')}</li>`;
     });
-    h += cartao('c-rota', '🗺️', `ROTA DO ATO ${atoN}`, `<ol>${itens.join('')}</ol>`, '', 'as áreas na ordem da história · riscada = tudo feito');
+    h += cartao('c-rota', '', 'Áreas, na ordem', `<ol class="rota">${itens.join('')}</ol>`);
   }
   return h;
 }
 
 function cartaoFazer(a, atoN, titulo) {
   if (!a.fazer || !a.fazer.length) return '';
-  const l = listaTarefas(a.fazer, atoN);
-  if (modo.compacto && !l.total) return ''; // só observações: o compacto esconde, então nem mostra o título
-  const extra = l.total ? `${l.feitas} de ${l.total} feitas` : '';
-  return cartao('c-fazer', '🎯', titulo || 'FAÇA AQUI', l.html, extra, l.total ? 'na ordem · clique numa tarefa pra marcar ✓' : '');
+  const ts = a.fazer.filter((x) => !x.nota), feitas = ts.filter((t) => estaFeito(t, atoN)).length;
+  return cartao('c-fazer', '', titulo || 'O que fazer aqui', listaTarefas(a.fazer, atoN), ts.length ? `${feitas} de ${ts.length}` : '');
 }
 
 // ---------- o que falta: tarefas que ficaram pra trás, agrupadas por mapa, com o caminho até lá ----------
@@ -426,29 +412,19 @@ function premiosQueFaltam(atoN) {
   const ts = tarefasDoAto(atoN).filter((t) => !t.opc && t.q && t.q !== 'main' && !estaFeito(t, atoN));
   return [...new Set(ts.map((t) => (ato.missoes || {})[t.q]).filter((m) => m && m.premio).map((m) => m.premio))];
 }
-// como chegar no mapa: pelo waypoint (na aba do ato, se for um ato que você já passou)
+// como chegar no mapa, quando não é só abrir o waypoint dele (aí volta vazio)
 function comoIr(atoN, id, a) {
-  const ato = G.atos[atoN];
-  const aba = atoN !== atoAtual() ? `aba **Ato ${atoN}** › ` : '';
-  if (a.chegar) return a.chegar.replace(/^Waypoint › /, `Waypoint › ${aba}`);
-  if (a.tipo === 'cidade') return `Waypoint › ${aba}**${a.nome}** (a cidade)`;
-  if (/sem waypoint/i.test(a.curto || '')) {
-    const i = ato.ordem.indexOf(id);
-    const antes = i > 0 ? ato.ordem[i - 1] : null;
-    return `Sem waypoint: Waypoint › ${aba}**${nomeDe(antes)}** e entre por lá`;
+  const ato = G.atos[atoN], outro = atoN !== atoAtual();
+  if (a.chegar) return a.chegar.replace(/^Waypoint › /, outro ? `Waypoint, aba do Ato ${atoN} › ` : 'Waypoint › ');
+  if (/sem waypoint/i.test(a.curto || '') && a.tipo !== 'cidade') {
+    const i = ato.ordem.indexOf(id), antes = i > 0 ? ato.ordem[i - 1] : null;
+    return `Não tem waypoint: entre por **${nomeDe(antes)}**${outro ? ` (aba do Ato ${atoN})` : ''}`;
   }
-  return `Waypoint › ${aba}**${a.nome}**`;
-}
-function abrirFaltou(n) {
-  if (!n || n === faltou || !G.atos[n]) { faltou = null; faltouIds = null; }
-  else { faltou = n; faltouIds = idsFaltando(n); previa = null; }
-  render(true);
+  return '';
 }
 function grupoFaltou(atoN, g) {
-  const pendentes = g.ts.filter((t) => !estaFeito(t, atoN));
-  const ja = pendentes.length ? '' : '<span class="ok">✓</span> ';
-  const l = listaTarefas(g.ts, atoN);
-  return `<div class="grupo${pendentes.length ? '' : ' resolvido'}"><h4>${ja}${esc(g.a.nome || g.id)}</h4><div class="como">${fmt(comoIr(atoN, g.id, g.a))}</div>${l.html}</div>`;
+  const resolvido = g.ts.every((t) => estaFeito(t, atoN)), como = resolvido ? '' : comoIr(atoN, g.id, g.a);
+  return cartao('c-lugar', resolvido ? 'ok' : 'pino', g.a.nome || g.id, `${como ? `<p class="dizer">${fmt(como)}</p>` : ''}${listaTarefas(g.ts, atoN, true)}`, resolvido ? 'feito' : como ? '' : g.a.tipo === 'cidade' ? 'cidade' : 'waypoint');
 }
 // as tarefas agrupadas pelo mapa onde acontecem (a de entregar na cidade vai pra cidade),
 // na ordem em que aparecem no ato: primeiro os ninhos nas Cisterns, depois beber o Vial na cidade
@@ -467,8 +443,9 @@ const ficouTras = (atoN, g, aqui) => vistoArea(G.atos[atoN], g.id) && g.id !== a
 function contarTras(atoN, aqui) {
   return gruposDoAto(atoN, (t) => !t.opc && !estaFeito(t, atoN)).filter((g) => ficouTras(atoN, g, aqui)).reduce((s, g) => s + g.ts.length, 0);
 }
+// a vista "O que falta": por lugar, uma linha por tarefa. As opcionais ficam fechadas num quadro só
 function telaFaltou(atoN, aqui) {
-  const atual = atoN === atoAtual();
+  const atual = atoN === atoAtual() && !noEndgame();
   const ids = faltouIds || new Set();
   let grupos = gruposDoAto(atoN, (t) => ids.has(t.id));
   let adiante = 0;
@@ -479,15 +456,13 @@ function telaFaltou(atoN, aqui) {
   const so = (opc) => grupos.map((g) => ({ ...g, ts: g.ts.filter((t) => !!t.opc === opc) })).filter((g) => g.ts.length);
   const obrig = so(false), opc = so(true);
   const falta = obrig.reduce((s, g) => s + g.ts.filter((t) => !estaFeito(t, atoN)).length, 0);
-  let corpo = '';
-  if (!falta) corpo += `<p class="tudo">${atual ? `Nada ficou pra trás no Ato ${atoN}` : `Tudo do Ato ${atoN} feito`} ✓</p>`;
-  corpo += obrig.map((g) => grupoFaltou(atoN, g)).join('');
-  if (opc.length) corpo += `<div class="sep-opc">opcionais (não contam no %)</div>${opc.map((g) => grupoFaltou(atoN, g)).join('')}`;
-  if (atual && adiante) corpo += `<div class="sep-opc">e mais ${adiante} nas áreas que vêm pela frente (veja a Rota do ato)</div>`;
-  const extra = falta ? `${falta} ${falta === 1 ? 'tarefa falta' : 'tarefas faltam'}` : '';
-  const titulo = atual ? `FICOU PRA TRÁS NO ATO ${atoN}` : `O QUE FALTA NO ATO ${atoN}`;
-  return `<div class="voltar clic" data-faltou="0">‹ voltar pra área</div>`
-    + cartao('c-faltou', '', titulo, corpo, extra, 'por mapa, com o caminho até lá · já fez? clique na tarefa');
+  const pr = [...new Set(obrig.flatMap((g) => g.ts).filter((t) => t.q && t.q !== 'main' && !estaFeito(t, atoN)).map((t) => (G.atos[atoN].missoes || {})[t.q]).filter((m) => m && m.premio).map((m) => m.premio))];
+  let h = '';
+  if (pr.length) h += cartao('c-premio', 'premio', 'Prêmios que você ainda não pegou', `<div class="selos">${pr.map((x) => `<span class="selo">${esc(x)}</span>`).join('')}</div>`);
+  h += obrig.map((g) => grupoFaltou(atoN, g)).join('');
+  if (opc.length) h += dobra(`abre-opc${atoN}`, 'c-opc', '', 'Opcionais', opc.map((g) => `<p class="dizer lugar"><b>${esc(g.a.nome || g.id)}</b>${comoIr(atoN, g.id, g.a) ? `<br>${fmt(comoIr(atoN, g.id, g.a))}` : ''}</p>${listaTarefas(g.ts, atoN, true)}`).join(''), String(opc.reduce((s, g) => s + g.ts.length, 0)));
+  const dizer = !falta ? (atual ? 'Nada ficou pra trás até aqui.' : `Tudo do Ato ${atoN} está feito.`) : `${falta === 1 ? 'Ficou 1 tarefa' : `Ficaram ${falta} tarefas`} ${atual ? 'nas áreas por onde você já passou' : 'pra trás'}.`;
+  return { corpo: h, dizer: dizer + (atual && adiante ? ` Mais ${adiante} nas próximas áreas.` : '') };
 }
 // ao entrar num ato novo: avisa se o anterior ficou com tarefa (uma vez por ato, por sessão)
 function avisoAtoAnterior(atoN) {
@@ -496,59 +471,85 @@ function avisoAtoAnterior(atoN) {
     if (x.n >= atoN || avisados.has(x.n)) continue;
     avisados.add(x.n);
     const pr = premiosQueFaltam(x.n);
-    toast(`<b>Ficou faltando no Ato ${x.n}</b><br>${x.falta} ${x.falta === 1 ? 'tarefa' : 'tarefas'}${pr.length ? ` · vale <span class="premio">${pr.map(esc).join(', ')}</span>` : ''}<br><span class="mini">clique em "Ato ${x.n}: faltam ${x.falta}" embaixo da barra pra ver onde</span>`, 'dica', 14000);
+    toast(`<b>${x.falta === 1 ? 'Ficou 1 tarefa' : `Ficaram ${x.falta} tarefas`} pra trás no Ato ${x.n}</b>${pr.length ? `<div class="premio">${pr.map(esc).join(', ')}</div>` : ''}<div class="acoes"><span class="botao peq forte clic" data-faltou="${x.n}">Ver o que falta</span></div>`, 'so-pt', 14000);
   }
 }
 
+// a vista "Nesta área"
 function telaArea(a, atoN) {
   let h = '';
-  const c = modo.compacto;
-  if (a.alerta) h += cartao('c-alerta', '⚠️', 'ATENÇÃO', `<p>${fmt(a.alerta)}</p>`);
-  h += cartaoFazer(a, atoN);
-  if (a.caminho && a.caminho.length) h += cartao('c-caminho', '🧭', 'CAMINHO', lista(c ? a.caminho.slice(0, 1) : a.caminho), '', 'como achar a saída (o mapa muda a cada vez)');
-  if (a.chefe) {
-    for (const b of [].concat(a.chefe)) h += cartaoChefe(b, c);
-  }
-  if (!c && a.recompensa && a.recompensa.length) h += cartao('c-recompensa', '🎁', 'RECOMPENSA', `<ul>${a.recompensa.map(itemRecompensa).join('')}</ul>`, '', 'o que você ganha aqui e o que fazer com isso');
-  if (!c && a.depois) h += cartao('c-depois', '⏭️', 'DEPOIS', `<p>${fmt(a.depois)}</p>`);
-  if (!c && a.pular && a.pular.length) h += cartao('c-pular', '💤', 'PODE PULAR', lista(a.pular), '', 'não precisa: só dá item e toma tempo');
+  if (a.alerta) h += cartao('c-alerta', 'aviso', 'Atenção', `<p>${fmt(a.alerta)}</p>`);
+  h += cartaoFazer(a, atoN, a.tipo === 'cidade' ? 'O que fazer na cidade' : '');
+  if (a.caminho && a.caminho.length) h += cartao('c-caminho', 'rota', 'Como achar o caminho', lista(a.caminho));
+  if (a.chefe) for (const b of [].concat(a.chefe)) h += cartao('c-chefe', 'chefe', b.nome, lista(b.dicas || []), 'chefe');
+  if (a.recompensa && a.recompensa.length) h += cartao('c-recompensa', '', 'O que você ganha', `<ul class="linhas">${a.recompensa.map(itemRecompensa).join('')}</ul>`);
+  if (a.depois) h += cartao('c-depois', 'seta', 'Depois', `<p>${fmt(a.depois)}</p>`);
+  if (a.pular && a.pular.length) h += dobra('abre-pular', 'c-pular', '', 'Pode pular', lista(a.pular), String(a.pular.length));
   return h;
 }
 
+// o nível da área e o seu, com aviso quando a diferença tira experiência
 function chips() {
   let h = '';
   const id = previa || est.area || '';
   const r = acharArea(id);
   const cidade = /^Hideout|_town$|Town$/i.test(id) || (r && r.a.tipo === 'cidade');
   const nA = cidade ? null : previa ? (r || {}).a?.nivel : est.nivelArea;
-  if (nA) h += `<span>Nível da área: <span class="v">${nA}</span></span>`;
+  if (nA) h += `<span>Área nível <b>${nA}</b></span>`;
   if (est.nivel) {
-    let cls = 'bom', nota = '';
+    let cls = '', nota = '';
     if (nA) {
-      const folga = 3 + Math.floor(est.nivel / 16);
-      const d = est.nivel - nA;
-      if (d < -folga) { cls = 'ruim'; nota = ' <span class="nota">(abaixo)</span>'; } else if (d > folga) { cls = 'medio'; nota = ' <span class="nota">(acima)</span>'; }
+      const margem = 3 + Math.floor(est.nivel / 16), d = est.nivel - nA;
+      if (d < -margem) { cls = 'ruim'; nota = ', abaixo'; } else if (d > margem) { cls = 'medio'; nota = ', acima'; }
     }
-    h += `<span class="${cls}">Você: <span class="v">${est.nivel}</span>${nota}</span>`;
+    h += `<span class="${cls}">Você <b>${est.nivel}</b>${nota}</span>`;
   }
   $('chips').innerHTML = h;
 }
 
-// barra de progresso do ato (como a barra de experiência do jogo)
-function barraAto(atoN) {
-  const p = atoN ? pctAto(atoN) : null;
-  const el = $('progresso');
-  if (!p) { el.innerHTML = ''; el.classList.add('escondido'); bolha(null); return; }
-  el.classList.remove('escondido');
-  // "ver o que falta" abre a lista por mapa; os atos que você já passou e ficaram incompletos ganham uma linha própria
-  const aqui = previa ? null : (acharArea(est.area, est.nome) || {}).id;
-  const tras = atoN === atoAtual() ? contarTras(atoN, aqui) : p.n - p.f;
-  const ver = faltou === atoN ? '<span class="ver clic" data-faltou="0">fechar a lista</span>'
-    : tras ? `<span class="ver clic" data-faltou="${atoN}">${atoN === atoAtual() ? `ficou pra trás: ${tras} ›` : 'ver o que falta ›'}</span>` : '';
-  const antes = atosComFalta().filter((x) => x.n < atoN)
-    .map((x) => `<span class="anterior clic${faltou === x.n ? ' aberto' : ''}" data-faltou="${x.n}">Ato ${x.n}: faltam ${x.falta} (${x.p.p}%) ${faltou === x.n ? '· fechar' : '›'}</span>`).join('');
-  el.innerHTML = `<div class="barra"><i style="width:${p.p}%"></i></div><span class="pct">Ato ${atoN}: <b>${p.p}%</b> feito <span class="cont">(${p.f} de ${p.n})</span>${ver}</span>${antes}`;
-  bolha(p);
+// ---------- a aba Atos: três vistas (Nesta área, O que falta, Ato inteiro) ----------
+let vista = 'agora', atoVisto = null; // atoVisto = o ato escolhido nas vistas "O que falta" e "Ato inteiro"
+const listaDosAtos = () => Object.keys(G.atos).map(Number).sort((a, b) => a - b);
+// a área de agora no guia, e o ato que vale quando a pessoa não escolheu nenhum
+function ondeEstou() {
+  const id = previa || est.area || '';
+  const fora = !id || est.semLog || (noEndgame() && !previa && foraDaCampanha(id));
+  const r = fora && !previa ? null : acharArea(id, previa ? null : est.nome);
+  const ns = listaDosAtos(), n = r ? r.ato : fora ? null : numAto(id) || atoAtual();
+  return { r, ato: ns.includes(n) ? n : (atosComFalta()[0] || {}).n || (ns.includes(atoAtual()) ? atoAtual() : ns[0]) };
+}
+const daArea = () => (previa ? null : (acharArea(est.area, est.nome) || {}).id);
+// quantas tarefas ficaram pra trás: no ato de agora, só as áreas que você já deixou; nos outros, tudo
+function pendentes(n) {
+  if (n === atoAtual() && !noEndgame()) return contarTras(n, daArea());
+  return (atosComFalta().find((x) => x.n === n) || {}).falta || 0;
+}
+function abrirVista(v, n) {
+  vista = v;
+  if (v === 'agora') { atoVisto = null; previa = null; } else {
+    const d = ondeEstou().ato;
+    atoVisto = n || (v === 'falta' && !pendentes(d) ? listaDosAtos().find(pendentes) : null) || d;
+    faltouIds = idsFaltando(atoVisto); // o que você marcar com a lista aberta fica riscado, pra poder desfazer
+  }
+  render(true);
+}
+function telaAtos() {
+  const { r, ato } = ondeEstou(), v = vista === 'agora' && !r ? 'ato' : vista;
+  const n = v === 'agora' ? ato : atoVisto || ato, aqui = daArea();
+  const total = listaDosAtos().reduce((s, x) => s + pendentes(x), 0);
+  const aba3 = (k, nome, conta) => `<span class="clic${v === k ? ' on' : ''}" data-vista="${k}">${nome}${conta ? `<i class="conta">${conta}</i>` : ''}</span>`;
+  $('vistas').innerHTML = `<div class="seg">${r ? aba3('agora', 'Nesta área') : ''}${aba3('falta', 'O que falta', total)}${aba3('ato', 'Ato inteiro')}</div>`;
+  $('trilha').innerHTML = trilha(n, r ? r.id : null);
+  if (v === 'agora') {
+    const a = comVariante(r.a), ordem = (G.atos[r.ato] || {}).ordem || [], i = ordem.indexOf(r.id);
+    const tag = previa ? `Ato ${r.ato} · você não está aqui` : `Ato ${r.ato}${a.tipo === 'cidade' ? ' · Cidade' : a.tipo === 'liga' ? ' · Batalha da liga' : i >= 0 ? ` · Área ${i + 1} de ${ordem.length}` : ''}`;
+    return { tag, nome: a.nome, sub: a.resumo || '', corpo: (previa ? '<div class="acoes"><span class="botao clic" data-vista="agora">Voltar para onde estou</span></div>' : '') + telaArea(a, r.ato) };
+  }
+  const atos = `<div class="seg atos">${listaDosAtos().map((x) => `<span class="clic${x === n ? ' on' : ''}${v === 'falta' && pendentes(x) ? ' tem' : ''}" data-ato="${x}">Ato ${x}</span>`).join('')}</div>`;
+  if (v === 'falta') { const f = telaFaltou(n, aqui); return { nome: `O que falta no Ato ${n}`, sub: f.dizer, corpo: atos + f.corpo }; }
+  const p = pctAto(n);
+  const cego = est.semLog ? '<div class="cartao c-aviso"><p>O Olho não está lendo o registro do jogo, então ele não sabe em que área você está. Marque as tarefas à mão ou ligue a leitura.</p><div class="acoes"><span class="botao bt clic" data-b="ajustes">Abrir os Ajustes</span></div></div>' : '';
+  return { nome: `Ato ${n}`, sub: p ? `${p.f} de ${p.n} tarefas feitas` : '', corpo: atos + cego + resumoAto(n, aqui) };
 }
 
 // O personagem já chegou no endgame? Entrou num mapa do Atlas (área "Map...") com ele: fica guardado no progresso
@@ -560,48 +561,90 @@ function noEndgame() {
   if (sim && !ehPrint && persoCarregado) { prog.endgame = true; salvarProg(); }
   return sim;
 }
-// a bolinha do olho (painel recolhido): na campanha, a % do ato no anel; no endgame sai a %, o anel vira
-// ouro girando devagar e o olho fica no meio, brilhando
+// o balãozinho do olho: some com o menu aberto, porque o Windows põe ele em cima do menu
+function dicaDoOlho() { $('bolha').title = menuEl ? '' : `${noEndgame() ? 'Endgame (Atlas) · c' : 'C'}lique pra abrir · arraste pra mover`; }
+// a gema (painel recolhido): na campanha, a % do ato no aro; no endgame, só a gema
 function bolha(p) {
   const b = $('bolha');
   const fim = noEndgame();
   b.classList.toggle('endgame', fim);
-  b.title = fim ? 'Endgame (Atlas) · clique pra abrir · arraste pra mover' : 'Clique pra abrir · arraste pra mover';
+  dicaDoOlho();
   $('bolha-pct').textContent = fim || !p ? '' : `${p.p}%`;
-  b.style.setProperty('--p', `${!fim && p ? p.p * 3.6 : 0}deg`);
+  b.style.setProperty('--p', !fim && p ? p.p : 0);
 }
 
-function subApp() {
-  const s = $('sub-app');
-  s.textContent = aba === 'precos' ? 'PoE 2 · preços' : 'PoE 2 · campanha';
+// a fenda da gema responde ao price check: abre enquanto procura, fecha e brilha quando acha
+let fendaTimer = null;
+function fenda(p) {
+  const c = document.body.classList, busca = p.estado === 'buscando';
+  clearTimeout(fendaTimer);
+  c.toggle('procurando', busca); c.toggle('achou', !busca && !p.erro);
+  fendaTimer = setTimeout(() => c.remove('procurando', 'achou'), busca ? 40000 : 1600);
+}
+function aplicarVista(v) {
+  if (!v) return;
+  document.documentElement.style.setProperty('--fundo', v.fundo);
+  document.body.classList.toggle('calmo', !!v.calmo);
 }
 
-// as teclas em uso (dá pra trocar no botão do teclado, no alto do painel)
+// as teclas em uso (dá pra trocar nos Ajustes)
 let tc = { precos: 'Ctrl+Shift+E', missoes: 'Ctrl+Shift+Q', mover: 'Ctrl+Shift+M' };
 window.olho.aoTeclas((d) => { tc = { ...tc, ...d }; render(false); });
 function rodape() {
   const r = $('rodape');
-  if (aba === 'precos' && !modo.mover) {
-    r.innerHTML = '<b>Ctrl+C</b> em cima do item no jogo · <b>arraste</b> pelo topo';
-  } else if (modo.mover) {
-    r.innerHTML = '<b>Modo mover</b>: arraste pelo olho lá em cima. <b>' + esc(tc.mover) + '</b> trava aqui.';
-  } else if (modo.compacto) {
-    r.innerHTML = '<b>Arraste</b> pelo topo · <b>clique</b> numa tarefa pra marcar';
-  } else {
-    r.innerHTML = '<b>Arraste</b> pelo topo · <b>clique</b> numa tarefa pra marcar ✓ · botões ali em cima: compacto e recolher';
-  }
+  const dica = modo.mover ? `Arraste pelo olho lá em cima. <kbd>${esc(tc.mover)}</kbd> trava aqui.`
+    : aba === 'precos' || aba === 'mapas' || vista === 'ato' ? '' : 'Clique na tarefa pra marcar';
+  r.innerHTML = `<span>${dica}</span><span class="versao">Olho de Gato ${esc(versao)}</span>`;
 }
 
+// ---------- diário de mapas (endgame): o tempo, as mortes e o ritmo, pelo arquivo de log do jogo ----------
+function relogio(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), dois = (n) => String(n).padStart(2, '0');
+  return h ? `${h}:${dois(Math.floor(s / 60) % 60)}:${dois(s % 60)}` : `${Math.floor(s / 60)}:${dois(s % 60)}`;
+}
+// relógio que anda sozinho: tempo já contado + desde quando está correndo (0 = parado)
+const tempoDe = (base, desde) => relogio(+base + (+desde ? Date.now() - desde : 0));
+const andando = (base, desde) => `<span data-rel="${base},${desde}">${tempoDe(base, desde)}</span>`;
+const mortesTxt = (n) => `<span class="mortes">${n} ${n === 1 ? 'morte' : 'mortes'}</span>`;
+// mapa, esconderijo, cidade ou área que o guia não conhece: aí a aba Atos mostra o ato que a pessoa escolher
+function foraDaCampanha(id) {
+  if (ehMapa(id) || /^Hideout/i.test(id)) return true;
+  const r = acharArea(id, est.nome);
+  return !r || r.a.tipo === 'cidade';
+}
+function telaMapas(id) {
+  const d = diario || {}, a = d.atual, s = d.sessao, dentro = !!(a && a.desde && ehMapa(id));
+  const nome = dentro && a.nome ? a.nome : /^Hideout/i.test(id) ? 'Seu esconderijo' : est.nome || nomeDe(id);
+  let h = '';
+  if (!diario) h = cartao('c-mapa', 'info', 'O diário está desligado', '<p>Ele conta o tempo e as mortes de cada mapa lendo o registro do jogo, e essa leitura está desligada.</p><div class="acoes"><span class="botao forte bt clic" data-b="ajustes">Abrir os Ajustes</span></div>');
+  else if (!s) h = cartao('c-mapa', 'info', 'Entre num mapa', '<p>O tempo, as mortes e o seu ritmo aparecem aqui sozinhos.</p>');
+  else {
+    if (a) {
+      const lado = [dentro ? 'neste mapa' : `em <b>${esc(a.nome || 'mapa')}</b>`, a.mortes ? mortesTxt(a.mortes) : '', dentro ? (s.media ? `sua média: ${relogio(s.media)}` : '') : `fora há ${andando(0, a.fora)}`].filter(Boolean);
+      h += `<section class="cartao c-mapa"><div class="mp-agora"><div class="mp-tempo${dentro ? '' : ' parado'}">${andando(a.dentro, dentro ? a.desde : 0)}</div><div class="mp-lado">${lado.join('<br>')}</div></div></section>`;
+    }
+    const conta = (v, n) => `<div><b>${v}</b><span>${n}</span></div>`;
+    h += dobra('sessao', 'c-sessao', '', s.fim ? 'Última sessão' : 'Esta sessão',
+      `<div class="mp-contas">${conta(s.mapas, s.mapas === 1 ? 'mapa' : 'mapas')}${conta(s.media ? relogio(s.media) : '–', 'por mapa')}${conta(s.porHora ? numBR(s.porHora) : '–', 'por hora')}${conta(s.mortes ? `<span class="mortes">${s.mortes}</span>` : 0, s.mortes === 1 ? 'morte' : 'mortes')}</div>`,
+      `desde ${new Date(s.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`);
+    if (d.lista && d.lista.length) {
+      const maior = Math.max(...d.lista.map((m) => m.dentro));
+      const linhas = d.lista.slice(0, 8).map((m) => `<li class="${s.media && m.dentro <= s.media ? 'rapido' : ''}"><span class="nm">${esc(m.nome || 'mapa')} ${m.nivel ? `<i>${m.nivel}</i>` : ''}${m.mortes ? ` ${mortesTxt(m.mortes)}` : ''}</span><span class="br"><i style="transform:scaleX(${(m.dentro / maior).toFixed(3)})"></i></span><span class="tp">${relogio(m.dentro)}</span></li>`);
+      h += dobra('ultimos', 'c-ultimos', '', 'Últimos mapas', `<ol class="mp-lista">${linhas.join('')}</ol>`, s.espera ? `${relogio(s.espera)} entre um e outro` : '');
+    }
+  }
+  if (diario && (s || d.desfaz)) h += `<div class="acoes"><span class="botao clic" data-diario="${d.desfaz ? 'volta' : 'zerar'}">${d.desfaz ? 'Desfazer o recomeço' : 'Recomeçar a contagem'}</span></div>`;
+  if (!diario) return { nome: 'Diário de mapas', corpo: h };
+  return { tag: dentro ? 'No mapa' : a ? 'Entre um mapa e outro' : 'Endgame', nome, sub: '', corpo: h };
+}
+
+// ---------- desenha o painel ----------
 function render(animar) {
-  const id = previa || est.area;
   document.body.classList.toggle('mover', !!modo.mover);
-  document.body.classList.toggle('compacto', !!modo.compacto);
   document.body.classList.toggle('recolhido', !!modo.recolhido);
-  $('b-compacto').classList.toggle('ativo', !!modo.compacto);
-  $('b-compacto').title = modo.compacto ? 'Modo completo' : 'Modo compacto';
-  chips();
+  const casa = modo.recolhido ? $('raiz') : $('palco');
+  if ($('toasts').parentElement !== casa) casa.appendChild($('toasts'));
   rodape();
-  subApp();
 
   const aviso = $('aviso-jogo');
   if (est.jogo === false && !ehPrint) {
@@ -609,83 +652,29 @@ function render(animar) {
     aviso.classList.remove('escondido');
   } else aviso.classList.add('escondido');
 
+  const semJogo = !est.log && !est.semLog, atos = aba !== 'precos' && aba !== 'mapas';
   document.body.classList.toggle('aba-precos', aba === 'precos');
-  for (const el of document.querySelectorAll('[data-aba]')) el.classList.toggle('ativa', el.dataset.aba === aba);
-  if (aba === 'precos') { renderPrecos(animar); return; }
+  document.body.classList.toggle('guia-atos', atos && !semJogo); // o guia é sempre em português (idioma.js)
+  for (const el of document.querySelectorAll('[data-aba]')) el.classList.toggle('on', el.dataset.aba === aba);
 
-  let tag = '', nome = '', sub = '', corpo = '', atoN = null;
+  $('vistas').innerHTML = ''; $('trilha').innerHTML = ''; $('chips').innerHTML = '';
+  let t;
+  if (aba === 'precos') t = { corpo: telaPrecos() };
+  else if (semJogo) {
+    t = { nome: 'Abra o PoE2', sub: 'Assim que o jogo abrir eu acho a pasta dele sozinho.',
+      corpo: cartao('c-alerta', 'info', 'O jogo já está aberto?', '<p>Mostre onde está o arquivo <b>Client.txt</b>. Ele fica na pasta do jogo, dentro de <b>logs</b>.</p><div class="acoes"><span class="botao forte clic" data-log="1">Mostrar o arquivo</span></div>') };
+  } else if (aba === 'mapas') { t = telaMapas(est.area || ''); chips(); } else { t = telaAtos(); if (vista === 'agora') chips(); }
+  const n = atoAtual(); bolha(n && G.atos[n] ? pctAto(n) : null);
 
-  if (!est.log) {
-    nome = 'Abra o PoE2';
-    sub = 'Assim que o jogo abrir eu acho a pasta dele sozinho.';
-    corpo = cartao('c-alerta', '⚠️', 'SE O JOGO JÁ ESTÁ ABERTO', lista([
-      'Clique com o botão direito no **olho** perto do relógio do Windows.',
-      'Escolha **Escolher o Client.txt do jogo…**',
-      'Ele fica na pasta do jogo, dentro de `logs`.',
-    ], true));
-  } else if (!id) {
-    nome = 'Esperando você entrar numa área…';
-  } else if (/^Hideout/i.test(id)) {
-    atoN = atoAtual();
-    tag = atoN ? `Ato ${atoN} · Esconderijo` : 'Esconderijo';
-    nome = 'Seu esconderijo';
-    sub = 'Aproveite: venda, monte o item e confira a árvore.';
-    corpo = modo.compacto ? '' : resumoAto(atoN, null);
-  } else {
-    const r = acharArea(id, previa ? null : est.nome);
-    atoN = r ? r.ato : numAto(id);
-    tag = atoN ? `Ato ${atoN}` : '';
-    if (r) {
-      const ordem = (G.atos[r.ato] || {}).ordem || [];
-      const i = ordem.indexOf(r.id);
-      if (r.a.tipo === 'cidade') tag += ' · Cidade';
-      else if (r.a.tipo === 'liga') tag += ' · Batalha da liga';
-      else if (r.a.desvio) tag += ` · Desvio (área ${i + 1} de ${ordem.length})`;
-      else if (i >= 0) tag += ` · Área ${i + 1} de ${ordem.length}`;
-    }
-    if (previa) tag += ' · Prévia';
-    if (r) {
-      const a = comVariante(r.a);
-      nome = a.nome;
-      sub = a.resumo || '';
-      if (a.tipo === 'cidade') {
-        corpo = (a.alerta ? cartao('c-alerta', '⚠️', 'ATENÇÃO', `<p>${fmt(a.alerta)}</p>`) : '')
-          + cartaoFazer(a, atoN, 'NA CIDADE')
-          + (modo.compacto ? '' : resumoAto(atoN, r.id));
-      } else {
-        corpo = telaArea(a, atoN);
-      }
-    } else if (atoN && G.atos[atoN]) {
-      nome = est.nome || nomeDe(id);
-      sub = 'Ainda não tenho dica desta área.';
-      corpo = resumoAto(atoN, null);
-    } else if (atoN && atoN < 5) {
-      nome = est.nome || nomeDe(id);
-      sub = 'Ainda não tenho dica desta área.';
-    } else {
-      nome = est.nome || id;
-      sub = /map|atlas/i.test(id) ? 'Fim da campanha! Daqui pra frente é o Atlas.' : '';
-    }
-  }
+  $('ato-tag').textContent = t.tag || '';
+  $('ato-tag').classList.toggle('previa', !!previa && atos);
+  $('area-nome').textContent = t.nome || '';
+  $('area-sub').textContent = t.sub || '';
 
-  // lista "o que falta" aberta: ocupa o lugar das dicas da área (fecha sozinha ao trocar de área)
-  if (faltou && G.atos[faltou] && est.log) corpo = telaFaltou(faltou, previa ? null : (acharArea(est.area, est.nome) || {}).id);
-
-  $('ato-tag').textContent = tag;
-  $('ato-tag').classList.toggle('previa', !!previa);
-  $('area-nome').textContent = nome;
-  // nome comprido encolhe pra caber na moldura
-  $('area-nome').style.fontSize = nome.length > 26 ? '15.5px' : nome.length > 22 ? '17px' : '';
-  $('area-sub').textContent = sub;
-  $('trilha').innerHTML = atoN && !modo.compacto ? trilha(atoN, id) : '';
-  barraAto(atoN && G.atos[atoN] ? atoN : null);
-
-  const c = $('conteudo');
-  c.innerHTML = corpo;
-  if (animar) {
-    c.classList.remove('entrando'); void c.offsetWidth; c.classList.add('entrando');
-    const p = $('painel'); p.classList.remove('troca'); void p.offsetWidth; p.classList.add('troca');
-  }
+  const c = $('conteudo'), antes = c.scrollTop;
+  c.innerHTML = t.corpo;
+  c.scrollTop = animar ? 0 : antes;
+  if (animar) { c.classList.remove('entrando'); void c.offsetWidth; c.classList.add('entrando'); }
   medir();
 }
 
@@ -711,6 +700,7 @@ function textoEspera(ate) {
 // a contagem regressiva do "esperando o trade" anda sozinha, sem redesenhar o painel
 setInterval(() => {
   for (const el of document.querySelectorAll('.buscando[data-ate]')) el.textContent = textoEspera(+el.dataset.ate);
+  if (!modo.recolhido) for (const el of document.querySelectorAll('[data-rel]')) { const [b, d] = el.dataset.rel.split(','); if (+d) el.textContent = tempoDe(b, d); }
 }, 1000);
 // ---------- a ficha do item: DPS da arma e a comparação com o que você usa (contas no ficha.js) ----------
 let equipados = {}; // por tipo de item (classe): os números do que você marcou com "uso este"
@@ -724,15 +714,15 @@ function linhaArma(p) {
 function linhaComparar(p, max) {
   const f = fichaDe(p), m = meuDaClasse(f);
   if (!m) return '';
-  if (ehMeu(f)) return '<div class="fi-comp"><i>é o que você usa</i></div>';
+  if (ehMeu(f)) return '<div class="fi-comp"><i>É o que você usa</i></div>';
   const d = window.ficha.comparar(f, m) || [];
-  const itens = d.slice(0, max).map((x) => `<span class="${x.bom ? 'sobe' : 'desce'}">${esc(x.txt)} ${esc(x.nome)}</span>`).join(' ');
-  return `<div class="fi-comp"><i>contra ${esc(m.nome)}:</i> ${itens || 'dá no mesmo'}</div>`;
+  const itens = d.slice(0, max).map((x) => `<span class="${x.bom ? 'sobe' : 'desce'}">${esc(x.txt)} ${esc(window.idioma.t(x.nome))}</span>`).join(' ');
+  return `<div class="fi-comp"><i>Contra ${esc(m.nome)}:</i> ${itens || 'dá no mesmo'}</div>`;
 }
-// "uso este" guarda os números deste item; se ele já é o seu, o mesmo botão esquece
-function linkUso(p) {
+// "Eu uso este" guarda os números deste item; se ele já é o seu, o mesmo botão esquece
+function botaoUso(p) {
   const f = fichaDe(p);
-  return f ? `<span class="fi-uso clic" data-uso="1">${ehMeu(f) ? 'não uso mais' : 'uso este'}</span>` : '';
+  return f ? `<span class="botao peq clic" data-uso="1">${ehMeu(f) ? 'Não uso mais' : 'Eu uso este'}</span>` : '';
 }
 async function marcarUso() {
   const f = fichaDe(precoAtual);
@@ -742,12 +732,96 @@ async function marcarUso() {
   render(false);
 }
 
-// o cartão do último item, baixinho (26/12): nome à esquerda, preço à direita, uma linha com a origem do preço e as da ficha.
-// Os preços de cada vendedor e os mods da busca só aparecem na busca detalhada.
+// ---------- o que o item tem: o tier de cada mod, quanto da faixa ele rolou, e os espaços livres ----------
+const seloTier = (n) => (n ? `<span class="tier t${Math.min(n, 9)}">T${n}</span>` : '');
+const plural = (n, um, mais) => `${n} ${n === 1 ? um : mais}`;
+function blocoMods(p) {
+  const l = p.item && p.item.leitura;
+  if (!l || (p.item && p.item.mapa)) return '';
+  const tiers = l.mods.filter((m) => m.tier).map((m) => m.tier).sort((a, b) => a - b), pcs = l.mods.filter((m) => m.pc != null).map((m) => m.pc);
+  let h = tiers.map(seloTier).join('');
+  if (!tiers.length && pcs.length) h = `<span class="p-sub">rolagem média: <b>${Math.round(pcs.reduce((a, b) => a + b, 0) / pcs.length)}%</b></span>`;
+  if (!h) return '';
+  const v = l.livres, livre = v ? [v.prefixos && plural(v.prefixos, 'prefixo', 'prefixos'), v.sufixos && plural(v.sufixos, 'sufixo', 'sufixos')].filter(Boolean) : [];
+  if (livre.length) h += `<span class="md-livre">livre: ${livre.join(' e ')}</span>`;
+  // no item do trade o tier já está em cada mod da busca: aqui fica só o que falta (os espaços livres)
+  if (p.fonte === 'trade' && ajusteDe(p)) h = livre.length ? `<span class="md-livre">livre: ${livre.join(' e ')}</span>` : '';
+  if (h) h = `<div class="md-resumo">${h}</div>`;
+  if (verMods) h += `<ul class="md-lista${tiers.length ? '' : ' sem'}">${l.mods.map((m) => `<li>${tiers.length ? `<span>${seloTier(m.tier)}</span>` : ''}<span>${esc(m.t)}</span><span class="rl">${m.pc == null ? '' : `<i><s style="width:${m.pc}%"></s></i>${m.pc}%`}</span></li>`).join('')}</ul>`;
+  return h;
+}
+// o botão que abre a lista de mods, com quanto cada um rolou
+function botaoMods(p) {
+  const l = p.item && p.item.leitura;
+  if (!l || p.item.mapa || !l.mods.some((m) => m.tier || m.pc != null)) return '';
+  return `<span class="botao peq clic" data-mods="1">${verMods ? 'Esconder a rolagem' : 'Quanto cada mod rolou'}</span>`;
+}
+// waystone: os números dela e os mods. Clicar num mod marca como perigoso pra VOCÊ; a próxima com ele avisa na hora
+const mausDe = (mp) => mp.mods.filter((m) => perigos.has(m.k));
+function avisoMapa(mp, curto) {
+  const maus = mausDe(mp);
+  if (maus.length) return `<div class="wy-aviso">Cuidado: ${maus.slice(0, 3).map((m) => esc(m.t)).join(' · ')}${maus.length > 3 ? ` e mais ${maus.length - 3}` : ''}</div>`;
+  return perigos.size && mp.mods.length ? `<div class="wy-aviso bom">${curto ? 'Nada do que você marcou' : 'Nenhum mod que você marcou como perigoso'}</div>` : '';
+}
+function blocoMapa(p) {
+  const mp = p.item && p.item.mapa;
+  if (!mp) return '';
+  let h = '<div class="wy">';
+  if (mp.numeros.length) h += `<div class="wy-num">${mp.numeros.map((n) => `<span>${esc(n.nome)} <b>${esc(n.txt)}</b></span>`).join('')}</div>`;
+  h += avisoMapa(mp);
+  if (mp.mods.length) h += `<ul class="wy-mods">${mp.mods.map((m) => `<li class="clic${perigos.has(m.k) ? ' mau' : ''}" data-perigo="${esc(m.k)}">${marca(perigos.has(m.k))}<span>${esc(m.t)}</span></li>`).join('')}</ul><div class="p-sub">Marque o que é perigoso pra você: a próxima waystone com ele avisa na hora.</div>`;
+  return `${h}</div>`;
+}
+// preços iguais viram um só ("10 ex ×4"), com a idade do anúncio mais novo
+function idade(em) {
+  const m = Math.max(0, Math.round((Date.now() - em) / 60000));
+  return m < 1 ? 'agora' : m < 60 ? `${m} min` : m < 2880 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} dias`;
+}
+// os anúncios da busca, do mais barato pro mais caro. Clicar num deles mostra os mods, com os que o seu item também tem acesos.
+// Tudo veio na busca que já foi feita: abrir um anúncio não pede nada ao site. Só o "ver mais", no fim, lê os 10 seguintes.
+let anuncioAberto = -1, maisBuscando = false;
+function numeroDoAnuncio(p, a) { // o número que mais pesa naquele tipo de item, e se é melhor que o do seu
+  const f = fichaDe(p), n = (f && f.n) || {};
+  if (n.dps) return a.n.dps ? { txt: numBR(a.n.dps, 0), melhor: a.n.dps - n.dps } : null;
+  const soma = (x) => (x.ar || 0) + (x.ev || 0) + (x.es || 0);
+  return soma(n) && soma(a.n) ? { txt: numBR(soma(a.n), 0), melhor: soma(a.n) - soma(n) } : null;
+}
+function listaAnuncios(p) {
+  const l = p.anuncios || [];
+  if (!p.total) return p.id ? `<div class="acoes">${botaoTrade(p)}</div>` : '';
+  if (!l.length) return `${p.precos && p.precos.length ? `<div class="p-chips">${p.precos.map((x) => `<span>${esc(x.txt)}</span>`).join('')}</div>` : ''}${p.id ? `<div class="acoes">${botaoTrade(p)}</div>` : ''}`;
+  const f = fichaDe(p), n = (f && f.n) || {}, col = n.dps ? 'DPS' : n.ar || n.ev || n.es ? 'Defesa' : '', mods = (p.filtros || []).filter((x) => x.tipo === 'mod').length;
+  let h = `<div class="an${col ? '' : ' sem-num'}"><div class="an-cab"><span>Preço</span>${col ? `<span title="verde: melhor que o seu">${col}</span>` : ''}<span>${mods ? 'Mods iguais' : ''}</span><span>Nível</span><span>Há</span></div><div class="an-lista">`;
+  h += l.map((a, i) => {
+    const x = col ? numeroDoAnuncio(p, a) : null;
+    const dela = `<div class="an-linha clic${i === anuncioAberto ? ' on' : ''}" data-anuncio="${i}"><b>${esc(a.txt)}</b>${col ? `<span class="${!x || Math.abs(x.melhor) < 1 ? '' : x.melhor > 0 ? 'sobe' : 'desce'}">${x ? x.txt : '-'}</span>` : ''}<span>${mods ? `${a.iguais} de ${mods}` : ''}</span><span>${a.nivel || ''}</span><span>${a.em ? idade(a.em).replace('agora', '1 min') : ''}</span></div>`;
+    if (i !== anuncioAberto) return dela;
+    const corpo = a.mods.length ? `<ul>${a.mods.map((m) => `<li class="${m.seu ? 'seu' : ''}${m.extra ? ' extra' : ''}">${seloTier(m.tier)}<span>${esc(m.t)}</span></li>`).join('')}</ul>` : '<p class="p-sub">sem mods</p>';
+    return `${dela}<div class="an-item"><div class="an-nome">${esc(a.nome)}${a.base && a.base !== a.nome ? ` <i>${esc(a.base)}</i>` : ''}</div>${corpo}</div>`;
+  }).join('');
+  const mais = p.restam ? `<span class="botao peq${maisBuscando ? ' quieto' : ' clic'}" data-mais="1">${maisBuscando ? 'Buscando…' : 'Ver mais 10'}</span>` : '';
+  return `${h}</div><div class="an-pe"><span>${l.length} mais baratos de ${quantos(p)}</span>${mais}${botaoTrade(p)}</div></div>`;
+}
+const botaoTrade = (p) => (p.id ? `<span class="botao peq clic" data-trade="${esc(p.id)}">Abrir no trade${ic('fora')}</span>` : '');
+async function maisAnuncios() {
+  const p = precoAtual;
+  if (!p || !p.ref || maisBuscando) return;
+  maisBuscando = true; render(false);
+  let r = null;
+  try { r = await window.olho.maisAnuncios(p.ref); } catch (e) { r = { erro: e.message }; }
+  maisBuscando = false;
+  if (r && !r.erro) { p.anuncios = [...(p.anuncios || []), ...(r.anuncios || [])]; p.restam = r.restam || 0; }
+  if (precoAtual !== p) return;
+  if (!r || r.erro) { const a = ajusteDe(p); if (a) a.erro = (r && r.erro) || 'não deu pra buscar agora'; }
+  render(false);
+}
+
+// o cartão do último item: nome à esquerda, preço à direita, de onde veio o preço e a ficha. No item do site de trade, os
+// mods da busca e a lista de anúncios ficam sempre à vista (28/12): tudo se resolve aqui, e o navegador só abre no botão.
 function blocoPreco(p) {
   const it = p.item || {}, cor = COR_RARIDADE[it.raridade] || 'normal';
   const duasLinhas = it.nome && it.base && it.nome !== it.base && it.raridade !== 'Currency';
-  let valor = '', sub = '', resto = '', links = [];
+  let valor = '', sub = '', avisos = '', resto = '';
   if (p.estado === 'buscando') {
     // a busca do trade espera a vez (fila) ou o limite do site (cooldown, pra não tomar bloqueio)
     sub = p.esperaAte > Date.now() ? `<span class="u-busca buscando" data-ate="${p.esperaAte}">${esc(textoEspera(p.esperaAte))}</span>`
@@ -760,28 +834,23 @@ function blocoPreco(p) {
     sub = '<span>Único sem identificar. Pode ser:</span>';
     resto = `<ul class="p-lista">${(p.possiveis || []).map((x) => `<li><span>${esc(x.nome)}</span><b>${esc(x.txt)}</b></li>`).join('')}</ul>`;
   } else if (p.fonte === 'trade') {
-    const a = ajusteDe(p);
     if (p.total) {
       valor = esc(valorTrade(p));
       sub = `<span>${quantos(p)} à venda ${esc(p.regra || '')}</span>`;
-      if (p.poucos) resto += `<div class="p-aviso">${p.total < 5 ? `Só ${p.total} ${p.total === 1 ? 'parecido' : 'parecidos'} à venda` : 'Cada vendedor pede um preço'}: não dá pra cravar o valor.</div>`;
-      if (p.todos) resto += '<div class="p-aviso">Nenhum com compra automática: conta também quem vende pessoalmente, e aí pode ter isca.</div>';
-    } else sub = '<span>nenhum parecido à venda</span>';
-    if (p.id) sub += `<span class="u-trade clic" data-trade="${esc(p.id)}">trade ›</span>`;
-    if (a && a.aberto) {
-      if (p.precos && p.precos.length) resto += `<div class="p-chips">${p.precos.map((x) => `<span>${esc(x.txt)}</span>`).join('')}</div>`;
-      resto += editorFiltro(p);
-    } else if (a) links.push('<span class="clic" data-aj="abrir">busca detalhada ›</span>');
+      if (p.poucos) avisos += `<div class="p-aviso">${p.total < 5 ? `Só ${p.total} ${p.total === 1 ? 'parecido' : 'parecidos'} à venda` : 'Cada vendedor pede um preço'}: não dá pra cravar o valor.</div>`;
+      if (p.todos) avisos += '<div class="p-aviso">Nenhum com compra automática: conta também quem vende pessoalmente, e aí pode ter isca.</div>';
+    } else sub = '<span>Nenhum parecido à venda. Desligue ou abaixe algum mod e busque de novo.</span>';
+    resto = editorFiltro(p) + listaAnuncios(p);
   } else sub = '<span>sem preço</span>';
-  const uso = linkUso(p); if (uso) links.push(uso);
+  const botoes = p.estado === 'buscando' ? '' : botaoMods(p) + botaoUso(p);
   return `<div class="u r-${cor}"><div class="u-topo"><div class="u-nome">${esc(it.nome || it.base || 'item')}${duasLinhas ? `<span class="base">${esc(it.base)}</span>` : ''}</div>${valor ? `<div class="u-valor">${valor}</div>` : ''}</div>`
-    + `${sub ? `<div class="u-sub">${sub}</div>` : ''}${linhaArma(p)}${linhaComparar(p, 8)}${links.length ? `<div class="u-links">${links.join('')}</div>` : ''}${resto}</div>`;
+    + `${sub ? `<div class="u-sub">${sub}</div>` : ''}${avisos}${linhaArma(p)}${linhaComparar(p, 8)}${blocoMods(p)}${blocoMapa(p)}${botoes ? `<div class="acoes">${botoes}</div>` : ''}${resto}</div>`;
 }
 
 // ---------- ajustar o filtro da busca: ligar/desligar cada mod e mudar o mínimo, depois "Buscar de novo" ----------
 // Os botões + e − só mudam o filtro aqui no painel; a busca no site de trade só acontece no "Buscar de novo"
 // (o site bloqueia quem busca demais).
-const numBR = (v, c = 1) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: c });
+const numBR = (v, c = 1) => Number(v).toLocaleString(window.idioma.loc(), { maximumFractionDigits: c });
 // mod de número inteiro (ex.: +3 nível) ou de 10 pra cima anda de 1 em 1 (ou 10% do valor); abaixo de 10 com vírgula, de 0,1
 const casasDe = (v) => (Math.abs(v || 0) >= 10 || Number.isInteger(v) ? 0 : 1);
 const passoDe = (v) => { const a = Math.abs(v || 0); return casasDe(v) === 0 ? Math.max(1, Math.round(a * 0.1)) : Math.max(0.1, Math.round(a * 0.1 * 10) / 10); };
@@ -790,7 +859,7 @@ function ajusteDe(p) {
   if (!p || p.fonte !== 'trade' || !p.ref || !Array.isArray(p.filtros) || !p.filtros.length) return null;
   if (!ajuste || ajuste.ref !== p.ref) {
     const inicial = p.filtros.map((f) => ({ ativo: f.ativo !== false, min: f.min }));
-    ajuste = { ref: p.ref, origem: null, aberto: !p.total, linhas: [], original: inicial, buscando: false, erro: null };
+    ajuste = { ref: p.ref, origem: null, linhas: [], original: inicial, buscando: false, erro: null };
   }
   if (ajuste.origem !== p) {
     ajuste.origem = p;
@@ -800,7 +869,7 @@ function ajusteDe(p) {
   return ajuste;
 }
 // a porcentagem da busca, igual pra todos os mods (pedido dos comentários, 23/12): 50 a 100, de 5 em 5
-const PCTS = [50, 60, 70, 80, 90, 100];
+
 const temPct = (f) => f.v > 0 && f.tipo !== 'ilvl';
 const pctRedondo = (x) => Math.max(50, Math.min(100, Math.round(x / 5) * 5));
 function pctAtual(a, p) {
@@ -812,42 +881,55 @@ function barraPct(a, p) {
   const v = pctAtual(a, p);
   if (!v) return '';
   const x = (v - 50) * 2;
-  return `<div class="aj-pct">pelo menos <b>${v}%</b> do valor de cada mod</div>`
-    + `<div class="aj-barra clic" data-barra="1"><div class="aj-trilho"><span class="aj-cheio" style="width:${x}%"></span><span class="aj-pino" style="left:${x}%"></span></div>`
-    + `<div class="aj-marcas">${PCTS.map((n) => `<span${n === v ? ' class="on"' : ''}>${n}</span>`).join('')}</div></div>`;
+  return `<div class="aj-pct"><span>Pelo menos <b>${v}%</b> de cada</span><div class="aj-barra clic" data-barra="1"><div class="aj-trilho"><span class="aj-cheio" style="width:${x}%"></span><span class="aj-pino" style="left:${x}%"></span></div>`
+    + '</div></div>';
+}
+// os três jeitos prontos de buscar: só os mods que dão o preço (é como o Ctrl+C busca), todos, ou igualzinho ao item
+const KITS = [['bons', 'Que dão valor'], ['tudo', 'Todos'], ['exato', 'Exato']];
+// qual dos três está valendo agora (o Ctrl+C já começa no primeiro, quando o item tem mod que dá valor)
+function kitAtual(a, p) {
+  if (a.kit) return a.kit;
+  const m = p.filtros.map((f, i) => ({ f, l: a.linhas[i] })).filter((x) => x.f.tipo === 'mod');
+  const todos = m.every((x) => x.l.ativo === !x.f.noTotal);
+  if (todos && pctAtual(a, p) === 100) return 'exato';
+  return m.every((x) => x.l.ativo === !!x.f.bom) ? 'bons' : todos ? 'tudo' : '';
+}
+function porKit(k) {
+  const p = precoAtual, a = ajusteDe(p);
+  if (!a || a.buscando) return;
+  a.linhas = p.filtros.map((f, i) => ({ min: a.original[i].min, ativo: f.tipo !== 'mod' ? a.original[i].ativo : k === 'bons' ? !!f.bom : !f.noTotal }));
+  a.pct = 0;
+  if (k === 'exato') porPct(100);
+  a.kit = k; a.erro = null;
+  render(false);
 }
 function porPct(n) {
   const p = precoAtual, a = ajusteDe(p);
   if (!a || a.buscando) return;
-  a.pct = pctRedondo(n);
+  a.pct = pctRedondo(n); a.kit = '';
   p.filtros.forEach((f, i) => {
     if (temPct(f)) a.linhas[i].min = f.tipo === 'eq' ? Math.floor((f.v * a.pct) / 100) : arredMin((f.v * a.pct) / 100, f.v);
   });
   a.erro = null;
   render(false);
 }
+const mudou = (a) => a.linhas.some((l, i) => l.ativo !== a.original[i].ativo || l.min !== a.original[i].min);
 function editorFiltro(p) {
   const a = ajusteDe(p);
   if (!a) return p.filtros && p.filtros.length ? `<div class="p-filtros">busquei: ${p.filtros.map((f) => esc(f.texto || f)).join(' · ')}</div>` : '';
-  if (!a.aberto) {
-    const resumo = p.filtros.map((f, i) => ({ f, l: a.linhas[i] })).filter((x) => x.l.ativo || x.f.tipo === 'base')
-      .map((x) => (x.f.tipo === 'base' ? (x.l.ativo ? x.f.texto.toLowerCase().slice(0, 7) + x.f.texto.slice(7) : 'qualquer base') : x.f.tipo === 'eq' || x.f.tipo === 'ilvl' ? `${x.f.texto} ${numBR(x.l.min, 0)}+` : x.f.texto));
-    return `<div class="p-filtros">busquei: ${resumo.map(esc).join(' · ') || 'só a base'}</div><div class="aj-abre"><span class="clic" data-aj="abrir">busca detalhada: escolher os mods ›</span></div>`;
-  }
   let h = '<div class="aj">';
-  h += `<div class="aj-dica">${p.total ? 'Ligue, desligue ou mude o mínimo de cada mod' : 'Nada parecido: desligue ou abaixe alguns mods'} e clique em <b>Buscar de novo</b>.</div>`;
+  if (p.filtros.filter((f) => f.tipo === 'mod').length > 1) h += `<div class="seg">${KITS.map(([k, n]) => `<span class="clic${kitAtual(a, p) === k ? ' on' : ''}" data-aj="kit:${k}">${n}</span>`).join('')}</div>`;
   h += barraPct(a, p);
   p.filtros.forEach((f, i) => {
     const l = a.linhas[i];
     const valor = l.min == null ? 'qualquer' : numBR(l.min, 2);
-    const seu = f.tipo === 'eq' || f.tipo === 'ilvl' ? ` <i>(o seu: ${numBR(f.v, 0)})</i>` : '';
+    const seu = f.tipo === 'eq' || f.tipo === 'ilvl' ? ` <i>(o seu: ${numBR(f.v, 0)})</i>` : f.noTotal && !l.ativo ? ` <i>(já conta no ${(p.filtros[0] || {}).tipo === 'eq' && /DPS/.test(p.filtros[0].texto) ? 'DPS' : 'total'})</i>` : '';
     const nums = f.v == null ? `<span class="aj-num vazio">${f.tipo !== 'base' ? 'tem o mod' : l.ativo ? '' : 'qualquer uma'}</span>`
-      : `<span class="aj-num"><span class="aj-bt clic" data-aj="m:${i}">−</span><b>${valor}</b><span class="aj-bt clic" data-aj="p:${i}">+</span></span>`;
-    h += `<div class="aj-linha${l.ativo ? '' : ' off'}"><span class="aj-caixa clic" data-aj="x:${i}"></span><span class="aj-texto clic" data-aj="x:${i}">${esc(f.texto)}${seu}</span>${nums}</div>`;
+      : `<span class="aj-num"><span class="botao aj-bt clic" data-aj="m:${i}">−</span><b>${valor}</b><span class="botao aj-bt clic" data-aj="p:${i}">+</span></span>`;
+    h += `<div class="aj-linha${l.ativo ? '' : ' off'}"><span class="clic" data-aj="x:${i}">${marca(l.ativo)}</span><span class="aj-texto clic" data-aj="x:${i}">${seloTier(f.tier)}<span>${esc(f.texto)}${seu}</span></span>${nums}</div>`;
   });
-  const txtBusca = !a.buscando ? 'Buscar de novo' : a.esperaAte > Date.now() ? textoEspera(a.esperaAte) : a.fila ? `na fila do trade (${a.fila} na frente)…` : 'buscando…';
-  h += `<div class="aj-acoes"><span class="p-botao clic${a.buscando ? ' lendo' : ''}${a.buscando && a.esperaAte > Date.now() ? ' buscando" data-ate="' + a.esperaAte : ''}" data-aj="buscar">${esc(txtBusca)}</span></div>`;
-  h += '<div class="aj-mais"><span class="clic" data-aj="voltar">voltar ao original</span> · <span class="clic" data-aj="fechar">fechar</span></div>';
+  const txtBusca = !a.buscando ? 'Buscar de novo' : a.esperaAte > Date.now() ? textoEspera(a.esperaAte) : a.fila ? `na fila do trade (${a.fila} na frente)…` : 'Buscando…';
+  h += `<div class="acoes"><span class="botao ${a.buscando ? 'quieto' : 'forte clic'}${a.buscando && a.esperaAte > Date.now() ? ' buscando" data-ate="' + a.esperaAte : ''}" data-aj="buscar">${esc(txtBusca)}</span>${mudou(a) && !a.buscando ? '<span class="botao clic" data-aj="voltar">Desfazer</span>' : ''}</div>`;
   if (a.erro) h += `<div class="p-erro">${esc(a.erro)}</div>`;
   return `${h}</div>`;
 }
@@ -863,11 +945,11 @@ function acaoAjuste(cmd) {
   if (!a) return;
   if (a.buscando) return;
   const [c, n] = String(cmd).split(':');
+  if (c === 'kit') { porKit(n); return; }
+  if ('xmp'.includes(c) || c === 'voltar') a.kit = '';
   const i = +n;
   const f = p.filtros[i], l = a.linhas[i];
-  if (c === 'abrir') a.aberto = true;
-  else if (c === 'fechar') a.aberto = false;
-  else if (c === 'x' && l) l.ativo = !l.ativo;
+  if (c === 'x' && l) l.ativo = !l.ativo;
   else if (c === 'm' && l) mudarMin(a, f, l, -1);
   else if (c === 'p' && l) mudarMin(a, f, l, +1);
   else if (c === 'voltar') { a.linhas = a.original.map((x) => ({ ...x })); a.pct = 0; }
@@ -887,85 +969,60 @@ async function buscarDeNovo(a) {
 }
 
 // ---------- ler a tela (Expedição, Ritual, inventário): o preço aparece em cima do jogo ----------
-function cartaoTela(curto) {
+function cartaoTela() {
   const t = telaAtual || {};
-  // ler é só pela tecla (uma leitura por aperto): aqui o botão só tira os preços da tela
-  let corpo = t.lendo ? '<p class="p-sub">lendo a tela…</p>'
-    : t.mostrando || invAtual ? '<div class="centro"><span class="p-botao clic" data-ler="1">Tirar os preços da tela</span></div>' : '';
-  if (t.erro) corpo += `<p class="p-erro">${esc(t.erro)}</p>`;
+  const linhas = (l) => `<ol class="p-tab tela">${l.map((x, i) => `<li class="${i === 0 ? 'melhor' : ''}"><span>${x.qtd > 1 ? `${x.qtd}x ` : ''}${esc(x.nome)}</span><b>${esc(x.txt)}</b></li>`).join('')}</ol>`;
+  let corpo = '';
+  if (t.lendo) corpo = '<p class="p-sub">Lendo a tela…</p>';
+  else if (t.erro) corpo = `<p class="p-erro">${esc(t.erro)}</p>`;
   else if (t.itens) {
     const vistos = new Set();
     const itens = t.itens.filter((x) => { const k = `${x.qtd}x ${x.nome}`; if (vistos.has(k)) return false; vistos.add(k); return true; });
-    if (t.mostrando) corpo += `<p class="p-sub tela-ok">${t.ritual ? `Ritual: preço em cima de cada recompensa · mudou a janela? aperte ${esc(tc.precos)} de novo` : `preço ao lado de cada linha · rolou a lista? aperte ${esc(tc.precos)} de novo`}</p>`;
-    corpo += itens.length
-      ? `<ol class="p-tab tela">${itens.slice(0, curto ? 3 : 8).map((x, i) => `<li class="${i === 0 ? 'melhor' : ''}"><span>${x.qtd > 1 ? `${x.qtd}x ` : ''}${esc(x.nome)}</span><b>${esc(x.txt)}</b></li>`).join('')}</ol>`
-      : invAtual ? '' : '<p class="p-sub">não achei nome de item com preço na tela</p>';
+    if (t.mostrando) corpo += `<p class="p-sub">${t.ritual ? `Ritual: o preço está em cima de cada recompensa. Mudou a janela? Aperte ${esc(tc.precos)} de novo.` : `O preço está ao lado de cada linha. Rolou a lista? Aperte ${esc(tc.precos)} de novo.`}</p>`;
+    corpo += itens.length ? linhas(itens.slice(0, 8)) : invAtual ? '' : '<p class="p-sub">Não achei nome de item com preço na tela.</p>';
   }
   // inventário aberto: o que o desenho reconheceu (moeda, runa...) e o total
   if (invAtual) {
     const it = invAtual.itens || [];
-    corpo += `<p class="p-sub tela-ok">inventário: preço em cima de cada casa · sai sozinho${invAtual.marcas ? ` · ${invAtual.marcas} pelo Ctrl+C` : ''}</p>`;
+    corpo += `<p class="p-sub">O preço está em cima de cada casa do inventário e sai sozinho.${invAtual.marcas ? ` ${invAtual.marcas} pelo Ctrl+C.` : ''}</p>`;
     if (it.length) {
-      corpo += `<ol class="p-tab tela">${it.slice(0, curto ? 3 : 6).map((x, i) => `<li class="${i === 0 ? 'melhor' : ''}"><span>${x.qtd > 1 ? `${x.qtd}x ` : ''}${esc(x.nome)}</span><b>${esc(x.txt)}</b></li>`).join('')}</ol>`;
-      if (it.length > 1 && invAtual.totalTxt) corpo += `<p class="p-sub">total: <b>${esc(invAtual.totalTxt)}</b></p>`;
-    } else if (!invAtual.marcas) corpo += '<p class="p-sub">nenhuma moeda ou runa reconhecida: item raro é no Ctrl+C</p>';
+      corpo += linhas(it.slice(0, 6));
+      if (it.length > 1 && invAtual.totalTxt) corpo += `<p>Total: <b>${esc(invAtual.totalTxt)}</b></p>`;
+    } else if (!invAtual.marcas) corpo += '<p class="p-sub">Nenhuma moeda ou runa reconhecida. Item raro é no Ctrl+C.</p>';
   }
-  return cartao(`c-tela${corpo ? '' : ' vazia'}`, '', 'PREÇOS NA TELA', corpo, '', `abra a lista da Expedição, a janela do Ritual ou o inventário e aperte ${esc(tc.precos)} no jogo · o mais valioso fica dourado`);
+  if (!corpo) return '';
+  // ler é só pela tecla (uma leitura por aperto): aqui o botão só tira os preços da tela
+  if (t.mostrando || invAtual) corpo += '<div class="acoes"><span class="botao clic" data-ler="1">Tirar os preços da tela</span></div>';
+  return dobra('tela', 'c-tela', '', 'Preços na tela', corpo);
 }
 function cartaoTabela() {
-  const chips = categorias.map((c) => `<span class="cat clic${c.id === catAtual ? ' ativa' : ''}" data-cat="${esc(c.id)}">${esc(c.rotulo)}</span>`).join('');
-  let corpo = `<div class="cats">${chips}</div>`;
-  if (!tabelaAtual || tabelaAtual.cat !== catAtual) corpo += '<p class="p-sub">carregando…</p>';
+  let corpo = `<div class="seg cats">${categorias.map((c) => `<span class="clic${c.id === catAtual ? ' on' : ''}" data-cat="${esc(c.id)}">${esc(c.rotulo)}</span>`).join('')}</div>`;
+  if (!tabelaAtual || tabelaAtual.cat !== catAtual) corpo += '<p class="p-sub">Carregando…</p>';
   else if (!tabelaAtual.itens.length) corpo += `<p class="p-erro">${esc(tabelaAtual.erro || 'sem preços agora (o poe.ninja não respondeu)')}</p>`;
   else corpo += `<ol class="p-tab">${tabelaAtual.itens.slice(0, 10).map((x) => `<li><span>${esc(x.nome)}</span><b>${esc(x.txt)}</b></li>`).join('')}</ol>`;
-  return cartao('c-tabela', '', 'TABELA DE PREÇOS', corpo, '', 'os mais caros de cada tipo, pelo poe.ninja');
+  const em = tabelaAtual && tabelaAtual.cat === catAtual && tabelaAtual.em;
+  return dobra('tabela', 'c-tabela', '', 'Os mais caros de cada tipo', corpo, em ? `poe.ninja, ${idade(em) === 'agora' ? 'agora' : `há ${idade(em)}`}` : 'poe.ninja');
 }
 function carregarTabela() {
   const cat = catAtual;
   window.olho.tabela(cat).then((t) => { if (t && cat === catAtual) { tabelaAtual = { ...t, cat }; if (aba === 'precos') render(false); } });
 }
-function renderPrecos(animar) {
-  $('chips').innerHTML = '';
-  $('ato-tag').textContent = 'Ctrl+C em cima do item';
-  $('ato-tag').classList.remove('previa');
-  $('area-nome').textContent = 'Price check';
-  $('area-nome').style.fontSize = '';
-  $('area-sub').textContent = '';
-  $('trilha').innerHTML = '';
-  const a = atoAtual();
-  barraAto(a && G.atos[a] ? a : null); // só pra % da bolinha do olho
-  $('progresso').classList.add('escondido');
-  let corpo = '';
-  if (!precosLigado) corpo += cartao('c-alerta', '', 'PRICE CHECK DESLIGADO', '<p>Ligue no olho perto do relógio › <b>Price check</b>.</p>');
-  if (precoAtual) corpo += `<section class="cartao c-preco">${blocoPreco(precoAtual)}</section>`; // sem título: o topo já diz o que é
-  else {
-    corpo += cartao('c-preco', '', 'COMO USAR', lista([
-      'No jogo, passe o mouse em cima do item.',
-      'Aperte **Ctrl+C**: o preço aparece aqui na hora.',
-      'Moeda, runa, ômen, essência e único: preço do **poe.ninja**. Item raro: busca no **site de trade** com os mods dele.',
-      `Com o **inventário** ou a janela do **Ritual** abertos, **${tc.precos}** põe o preço em cima de cada moeda, runa e ômen. O Ctrl+C num item deixa o preço em cima dele.`,
-    ], true));
+function telaPrecos() {
+  let h = '';
+  if (!precosLigado) h += cartao('c-alerta', 'aviso', 'O preço está desligado', '<p>Ligue nos Ajustes pra o Ctrl+C mostrar o preço do item.</p><div class="acoes"><span class="botao forte bt clic" data-b="ajustes">Abrir os Ajustes</span></div>');
+  if (precoAtual) h += `<section class="cartao c-preco r-${COR_RARIDADE[(precoAtual.item || {}).raridade] || 'normal'}">${blocoPreco(precoAtual)}</section>`; // sem título: o topo já diz o que é
+  else if (precosLigado) {
+    h += cartao('c-como', '', 'Veja o preço sem sair do jogo', `<ul class="teclas-de"><li><kbd>Ctrl+C</kbd><span><b>Preço de um item</b><small>Com o mouse em cima dele.</small></span></li><li><kbd>${esc(tc.precos)}</kbd><span><b>Preço de tudo na tela</b><small>Com o inventário, a Expedição ou o Ritual aberto.</small></span></li></ul>`);
   }
-  // a Expedição aparece também no modo compacto (é o que mais se usa jogando)
-  if (modo.compacto) { const t = cartaoTela(true); if (!t.includes('c-tela vazia')) corpo += t; } // vazia, no compacto, só ocupava lugar
-  if (!modo.compacto) {
-    corpo += cartaoTela();
-    corpo += cartaoTabela();
-    if (historico.length > 1) {
-      corpo += cartao('c-hist', '', 'ÚLTIMOS ITENS', `<ul class="p-hist">${historico.slice(1, 6).map((p, i) => `<li class="clic" data-hist="${i + 1}"><span>${esc(nomeItem(p))}</span><b>${esc(valorCurto(p))}</b></li>`).join('')}</ul>`, '', 'clique pra ver de novo');
-    }
+  h += cartaoTela() + cartaoTabela();
+  if (historico.length > 1) {
+    h += dobra('hist', 'c-hist', '', 'Últimos itens', `<ul class="p-hist">${historico.slice(1, 6).map((p, i) => `<li class="clic" data-hist="${i + 1}"><span>${esc(nomeItem(p))}</span><b>${esc(valorCurto(p))}</b>${ic('seta')}</li>`).join('')}</ul>`);
   }
-  const c = $('conteudo');
-  c.innerHTML = corpo;
-  if (animar) {
-    c.classList.remove('entrando'); void c.offsetWidth; c.classList.add('entrando');
-    const p = $('painel'); p.classList.remove('troca'); void p.offsetWidth; p.classList.add('troca');
-  }
-  medir();
+  return h;
 }
 // o aviso do preço (painel recolhido ou na aba Atos): pequeno, meio transparente e some logo
 // (o preço já aparece em cima do item). Nome do item numa linha, o preço e quantos à
-// venda na outra; o "trade ›" abre a busca no site.
+// venda na outra; o botão "Mods e lista" abre o painel com os mods da busca e os anúncios.
 function blocoPrecoCurto(p) {
   const it = p.item || {};
   const cor = COR_RARIDADE[it.raridade] || 'normal';
@@ -983,16 +1040,16 @@ function blocoPrecoCurto(p) {
     if (p.total) { valor = esc(valorTrade(p)); sub = p.poucos && p.total < 5 ? `só ${p.total} à venda` : `${quantos(p)} à venda`; if (p.todos) sub += ', sem automática'; }
     else valor = '<span class="pc-nada">nada parecido à venda</span>';
   } else valor = '<span class="pc-nada">sem preço</span>';
-  const link = p.fonte === 'trade' && p.id && !p.erro && p.estado !== 'buscando' ? `<span class="pc-trade clic" data-trade="${esc(p.id)}">trade ›</span>` : '';
-  const uso = p.estado !== 'buscando' ? linkUso(p) : '';
-  return `<div class="pc r-${cor}"><div class="pc-nome">${esc(it.nome || it.base || 'item')}</div><div class="pc-linha"><b class="pc-valor">${valor}</b>${sub ? `<span class="pc-sub">${sub}</span>` : ''}${link}</div>${linhaArma(p)}${linhaComparar(p, 5)}${uso ? `<div class="pc-uso">${uso}</div>` : ''}</div>`;
+  const abre = p.fonte === 'trade' && p.ref && !p.erro && p.estado !== 'buscando' ? '<span class="botao peq forte clic" data-detalhe="1">Mods e lista</span>' : '';
+  const uso = p.estado !== 'buscando' ? botaoUso(p) : '';
+  return `<div class="pc r-${cor}"><div class="pc-nome">${esc(it.nome || it.base || 'item')}</div><div class="pc-linha"><b class="pc-valor">${valor}</b>${sub ? `<span class="pc-sub">${sub}</span>` : ''}</div>${linhaArma(p)}${linhaComparar(p, 5)}${it.mapa ? avisoMapa(it.mapa, true) : ''}${abre || uso ? `<div class="acoes">${abre}${uso}</div>` : ''}</div>`;
 }
 // o preço chegou (ou começou a procurar): na aba Preços entra no painel; na aba Atos (ou recolhido) vira o aviso
 // pequeno, que some em 6 s (o erro em 8 s; com o mouse em cima, espera ele sair)
 let toastPrecoEl = null, toastPrecoTimer = null, toastPrecoMs = 0;
 function sumirToastPreco(el, ms) {
   clearTimeout(toastPrecoTimer);
-  toastPrecoTimer = setTimeout(() => { el.classList.add('saindo'); setTimeout(() => { el.remove(); medir(); }, 350); }, ms);
+  toastPrecoTimer = setTimeout(() => { el.classList.add('saindo'); setTimeout(() => { el.remove(); medir(); }, 220); }, ms);
 }
 function toastPreco(p) {
   if (!toastPrecoEl || !toastPrecoEl.isConnected) {
@@ -1011,12 +1068,20 @@ function toastPreco(p) {
 }
 function aoPreco(p) {
   if (!p) return;
-  precoAtual = p;
-  fecharMenu();
-  if (p.estado !== 'buscando') {
-    const mesmo = (h) => h.item && p.item && h.item.nome === p.item.nome && h.item.base === p.item.base;
-    historico = [p, ...historico.filter((h) => !mesmo(h))].slice(0, 8);
+  const mesmo = (h) => h && h.item && p.item && h.item.nome === p.item.nome && h.item.base === p.item.base;
+  // dois Ctrl+C seguidos: o preço do primeiro chegou depois. Ele entra nos últimos itens, sem tomar o lugar do item novo
+  if (p.atrasado && precoAtual) {
+    if (p.erro || mesmo(precoAtual)) return;
+    const resto = historico.filter((h) => !mesmo(h));
+    historico = (precoAtual.estado === 'buscando' ? [p, ...resto] : [resto[0], p, ...resto.slice(1)].filter(Boolean)).slice(0, 8);
+    if (aba === 'precos' && !modo.recolhido) render(false);
+    else toast(blocoPrecoCurto(p), 'preco compacto', 6000);
+    return;
   }
+  precoAtual = p; verMods = false; anuncioAberto = -1; soNoItem.clear();
+  fenda(p);
+  fecharMenu();
+  if (p.estado !== 'buscando') historico = [p, ...historico.filter((h) => !mesmo(h))].slice(0, 8);
   if (aba === 'precos' && !modo.recolhido) render(p.estado === 'buscando');
   else toastPreco(p);
 }
@@ -1029,29 +1094,41 @@ function aoTela(d) {
 }
 
 // ---------- o menu do olho (26/12): clicou no olho, abre um menu pequeno do lado dele, e o olho não sai do lugar ----------
-// Em cima, as buscas salvas (um clique = a busca vai pra caixa de procurar do baú ou da loja); embaixo, o último item e o que
-// abre o painel. Fecha sozinho: ao escolher, ao clicar no olho de novo, ou quando o mouse sai de perto.
+// Em cima, o que abre o painel e o último item; embaixo, as buscas salvas (um clique = a busca vai pra caixa de procurar do
+// baú ou da loja). Fecha sozinho: ao escolher, ao clicar no olho de novo, ou quando o mouse sai de perto.
 let buscas = [], menuEl = null, menuTimer = null, menuPag = 0;
 const BUSCAS_POR_PAG = 7;
+let porPag = BUSCAS_POR_PAG;
+// tela pequena ou letra grande: cabem menos buscas por vez, e o resto fica no botão "Mais buscas". Nada passa do pé da tela.
+// A quantidade é uma só pra todas as páginas (cada página com a sua pularia ou repetiria busca).
+function desenharMenu() {
+  if (!menuEl) return;
+  const quero = menuPag, cabe = () => {
+    for (let p = 0; p * porPag < Math.max(1, buscas.length); p++) { menuPag = p; menuEl.innerHTML = htmlMenu(); if (menuEl.offsetHeight > folga.acima + folga.abaixo) return false; }
+    return true;
+  };
+  porPag = BUSCAS_POR_PAG;
+  while (!cabe() && porPag > 1) porPag--;
+  menuPag = quero; menuEl.innerHTML = htmlMenu();
+}
 function htmlMenu() {
-  const pags = Math.max(1, Math.ceil(buscas.length / BUSCAS_POR_PAG)); menuPag %= pags;
-  const lista = buscas.slice(menuPag * BUSCAS_POR_PAG, (menuPag + 1) * BUSCAS_POR_PAG);
-  let h = `<div class="mn-tit"><b>Buscas salvas</b>${buscas.length ? '<span class="mn-link clic" data-menu="buscas">editar</span>' : ''}</div>`;
-  if (lista.length) {
-    h += lista.map((b) => `<div class="mn-item clic" data-busca="${esc(b.id)}">${esc(b.nome)}</div>`).join('');
-    if (pags > 1) h += `<div class="mn-pag"><span class="mn-link clic" data-menu="pagina">mais buscas (${menuPag + 1} de ${pags}) ›</span></div>`;
-    h += '<div class="mn-dica">com a loja ou o baú aberto, clique na busca</div>';
-  } else h += '<div class="mn-dica">Guarde aqui os textos (regex) que você usa pra procurar no baú e na loja.</div><div class="mn-item nova clic" data-menu="buscas">+ criar a primeira</div>';
+  const pags = Math.max(1, Math.ceil(buscas.length / porPag)); menuPag %= pags;
+  const lista = buscas.slice(menuPag * porPag, (menuPag + 1) * porPag);
+  let h = `<div class="mn-abas">${[['abrir:atos', 'Atos'], ['abrir:mapas', 'Mapas'], ['abrir:precos', 'Preços'], ['ajustes', 'Ajustes']].map(([k, n]) => `<span class="botao clic" data-menu="${k}">${n}</span>`).join('')}</div>`;
   if (precoAtual && precoAtual.estado !== 'buscando') {
     const cor = COR_RARIDADE[(precoAtual.item || {}).raridade] || 'normal';
-    h += `<div class="mn-ultimo clic r-${cor}" data-menu="abrir:precos"><span>${esc(nomeItem(precoAtual))}</span><b>${esc(valorCurto(precoAtual))}</b></div>`;
+    h += `<div class="mn-item mn-ultimo clic r-${cor}" data-menu="abrir:precos"><span>${esc(nomeItem(precoAtual))}</span><b>${esc(valorCurto(precoAtual))}</b></div>`;
   }
-  return `${h}<div class="mn-botoes"><span class="mn-bt clic" data-menu="abrir:precos">Preços</span><span class="mn-bt clic" data-menu="abrir:atos">Atos</span><span class="mn-bt clic" data-menu="teclas">Teclas</span></div>`;
+  h += `<div class="mn-tit">Buscas salvas${buscas.length ? '<span class="botao peq clic" data-menu="buscas">Editar</span>' : ''}</div>`;
+  if (!lista.length) return `${h}<div class="mn-dica">Guarde aqui os textos que você usa pra procurar no baú e na loja.</div><span class="botao clic" data-menu="buscas">Criar a primeira</span>`;
+  h += lista.map((b) => `<div class="mn-item clic" data-busca="${esc(b.id)}" translate="no">${esc(b.nome)}</div>`).join('');
+  if (pags > 1) h += `<span class="botao peq clic" data-menu="pagina">Mais buscas (${menuPag + 1} de ${pags})</span>`;
+  return `${h}<div class="mn-dica">Com a loja ou o baú aberto, clique na busca.</div>`;
 }
 function fecharMenu(noOlho) { // noOlho: o mouse está em cima do olho, que continua pegando o clique
   clearTimeout(menuTimer);
   if (!menuEl) return;
-  menuEl.remove(); menuEl = null;
+  menuEl.remove(); menuEl = null; dicaDoOlho();
   $('toasts').classList.remove('com-menu');
   if (!noOlho) setSobre(false); // o que estava embaixo do mouse sumiu: o clique volta a passar pro jogo
   medir();
@@ -1063,29 +1140,28 @@ function abrirMenu() {
   menuPag = 0;
   menuEl = document.createElement('div');
   menuEl.className = 'toast menu';
-  menuEl.innerHTML = htmlMenu();
   menuEl.addEventListener('mouseenter', () => clearTimeout(menuTimer));
   menuEl.addEventListener('mouseleave', () => fecharMenuEm(2500));
   $('toasts').classList.add('com-menu'); // os outros avisos esperam o menu fechar
-  $('toasts').prepend(menuEl);
+  $('toasts').prepend(menuEl); desenharMenu(); dicaDoOlho();
   window.olho.botao('menu');
   fecharMenuEm(12000);
   medir();
 }
 function acaoMenu(cmd) {
-  if (cmd === 'pagina') { menuPag++; menuEl.innerHTML = htmlMenu(); medir(); return; }
+  if (cmd === 'pagina') { menuPag++; desenharMenu(); medir(); return; }
   fecharMenu();
   window.olho.botao(cmd);
 }
 const RECADO_BUSCA = {
-  ok: ['busca colada na caixa de procurar', 2600],
+  ok: ['Busca colada na caixa de procurar.', 2600],
   fora: ['Clique no jogo, abra a loja ou o baú e escolha a busca de novo.', 7000],
   presa: ['Solte o Ctrl, o Alt e o Shift e clique de novo.', 6000],
 };
-window.olho.aoBuscas((l) => { buscas = l || []; if (menuEl) { menuEl.innerHTML = htmlMenu(); medir(); } });
+window.olho.aoBuscas((l) => { buscas = l || []; if (menuEl) { desenharMenu(); medir(); } });
 window.olho.aoBuscaFeita((d) => {
   const [txt, ms] = RECADO_BUSCA[d.r] || ['Não deu pra colar sozinho. O texto já está copiado: clique na caixa de procurar e aperte Ctrl+V.', 9000];
-  toast(`<b>${esc(d.nome)}</b><br>${esc(txt)}`, d.r === 'ok' ? 'dica' : '', ms);
+  toast(`<b translate="no">${esc(d.nome)}</b><br>${esc(txt)}`, d.r === 'ok' ? 'dica' : '', ms);
 });
 
 // ---------- avisos ----------
@@ -1104,7 +1180,7 @@ function toast(html, cls, ms) {
   t.innerHTML = html;
   $('toasts').appendChild(t);
   medir();
-  setTimeout(() => { t.classList.add('saindo'); setTimeout(() => { t.remove(); medir(); }, 450); }, ms || 9000);
+  setTimeout(() => { t.classList.add('saindo'); setTimeout(() => { t.remove(); medir(); }, 220); }, ms || 9000);
 }
 
 // aviso ao entrar numa área: o que tem pra fazer aqui, em uma olhada
@@ -1114,9 +1190,9 @@ function avisoEntrada(r) {
   const ts = (a.fazer || []).filter((t) => !t.nota);
   const falta = ts.filter((t) => !estaFeito(t, r.ato));
   const partes = [];
-  if (ts.length) partes.push(falta.length ? `${falta.length} ${falta.length > 1 ? 'tarefas' : 'tarefa'} aqui` : 'tudo feito aqui ✓');
+  if (ts.length) partes.push(falta.length ? `${falta.length} ${falta.length > 1 ? 'tarefas' : 'tarefa'} aqui` : 'tudo feito aqui');
   const premios = [...new Set(falta.filter((t) => t.q && t.q !== 'main' && !t.opc).map((t) => (ato.missoes || {})[t.q]).filter((m) => m && m.premio).map((m) => m.premio))];
-  if (premios.length) partes.push(`vale: <span class="premio">${premios.map(esc).join(', ')}</span>`);
+  if (premios.length) partes.push(`prêmio: <span class="premio">${premios.map(esc).join(', ')}</span>`);
   const chefe = a.chefe ? [].concat(a.chefe).map((b) => b.nome.split(',')[0]).join(', ') : '';
   if (chefe) partes.push(`chefe: ${esc(chefe)}`);
   const linha2 = partes.length ? `<br><span class="mini">${partes.join(' · ')}</span>` : '';
@@ -1124,32 +1200,31 @@ function avisoEntrada(r) {
   return `<b>${esc(a.nome)}</b>${a.resumo ? `<br>${fmt(a.resumo)}` : ''}${linha2}`;
 }
 
-// se o painel não cabe (sem descer sobre o globo de vida), aperta o texto e esconde o menos importante, em degraus
-// folga = o espaço em volta do lugar do olho (main.js e lugar.js). suave = cabe sem subir a janela; alto = a tela toda, subindo
-let folga = { esq: 0, dir: 2000, acima: 0, abaixo: 2000, alto: 800, suave: 800 };
-const DEGRAUS = ['denso', 'denso2', 'denso3', 'denso4']; // o 4 (sem tabela, sem rota) só quando nem a tela toda dá
-function ajustarDensidade() {
-  const b = document.body.classList, p = $('painel');
-  b.remove(...DEGRAUS); p.style.zoom = '';
+// o painel não passa da altura que a tela dá (folga.alto): o que não cabe rola dentro dele, pela roda do mouse ou pelo botão
+// "Mais", que no fim vira "Topo". Nada é escondido nem encolhido (até a 1.4 o texto apertava em degraus)
+// folga = o espaço em volta do olho e a altura do painel (main.js e lugar.js)
+let folga = { esq: 0, dir: 2000, acima: 0, abaixo: 2000, alto: 800 };
+const BORDAS = 20; // o respiro do #raiz em volta do painel (8 + 10) e o arredondamento do zoom
+function ajustarAltura() {
   if (modo.recolhido) return;
-  const cabe = (limite) => $('raiz').offsetHeight + 2 <= limite;
-  const tentar = (limite, ate = DEGRAUS.length) => {
-    b.remove(...DEGRAUS);
-    if (cabe(limite)) return true;
-    for (const d of DEGRAUS.slice(0, ate)) { b.add(d); if (cabe(limite)) return true; }
-    return false;
-  };
-  // nos Preços o que interessa é ver tudo: usa logo a altura toda. Nos Atos, primeiro tenta ficar onde a pessoa pôs
-  if (aba !== 'precos' && folga.suave < folga.alto && tentar(folga.suave, 3)) return;
-  if (tentar(folga.alto)) return;
-  // nem apertado coube (tela pequena, painel grande): encolhe o painel inteiro. Cortar, nunca
-  for (let z = 0.95; z > 0.44; z -= 0.05) { p.style.zoom = z.toFixed(2); if (cabe(folga.alto)) return; }
+  document.body.classList.toggle('baixinho', folga.alto < 560); // tela pequena ou painel grande: sai o que é enfeite
+  $('painel').style.setProperty('--alto', `${folga.alto - BORDAS}px`);
+  const c = $('conteudo'), rola = c.scrollHeight > c.clientHeight + 1, fim = c.scrollTop + c.clientHeight >= c.scrollHeight - 2;
+  c.classList.toggle('rola', rola);
+  c.parentElement.classList.toggle('tem-mais', rola && !fim);
+  $('mais').classList.toggle('escondido', !rola);
+  if (rola) { const txt = fim ? 'Topo' : 'Mais'; $('mais').classList.toggle('sobe', fim); if ($('mais-txt').textContent !== txt) $('mais-txt').textContent = txt; }
+}
+$('conteudo').addEventListener('scroll', () => requestAnimationFrame(ajustarAltura));
+function rolar() {
+  const c = $('conteudo'), fim = c.scrollTop + c.clientHeight >= c.scrollHeight - 2;
+  c.scrollTo({ top: fim ? 0 : c.scrollTop + c.clientHeight - 60, behavior: document.body.classList.contains('calmo') ? 'auto' : 'smooth' });
 }
 
-// os avisos flutuam por cima do painel, logo abaixo do nome da área, sem esticar a janela
+// recolhido, o aviso sai ao lado da gema; com o painel aberto, ele ocupa o lugar do nome da área (nada fica tapado)
 function medir() {
   requestAnimationFrame(() => {
-    ajustarDensidade();
+    ajustarAltura();
     const raiz = $('raiz'), ts = $('toasts'), corpo = document.body.classList;
     const temAviso = !!ts.querySelector('.toast:not(.guardado)');
     let alt, pos, vista;
@@ -1162,7 +1237,7 @@ function medir() {
       ts.style.top = `${l.avisoTopo - l.dy}px`;
       // a pontinha de cada aviso aponta pro meio do olho, mesmo quando ele escorregou pra caber na tela
       for (const x of ts.querySelectorAll('.toast')) x.style.setProperty('--seta', `${Math.round(window.lugar.OLHO / 2 - (l.avisoTopo - l.dy) - x.offsetTop)}px`);
-      $('bolha').style.setProperty('--olhar', !temAviso ? '0px' : l.lado === 'esq' ? '-7px' : '7px');
+      $('bolha').style.setProperty('--olhar', !temAviso ? '0px' : l.lado === 'esq' ? '-12px' : '12px');
       alt = l.alt; pos = { dx: l.dx, dy: l.dy, aberto: false };
       vista = { x: l.dx, y: l.dy, r: l.dx + raiz.offsetWidth, b: l.dy + raiz.offsetHeight };
       if (temAviso) {
@@ -1172,12 +1247,11 @@ function medir() {
     } else {
       corpo.remove('aviso-esq');
       raiz.style.left = ''; raiz.style.top = '';
-      const topo = ($('cabeca-area').offsetHeight ? $('cabeca-area') : $('abas')).getBoundingClientRect().bottom - raiz.getBoundingClientRect().top + 4;
-      ts.style.top = `${Math.round(topo)}px`;
+      ts.style.top = '';
       $('bolha').style.setProperty('--olhar', '0px');
-      alt = Math.max(raiz.offsetHeight, temAviso ? ts.offsetTop + ts.offsetHeight + 6 : 0) + 2;
+      alt = raiz.offsetHeight + 2;
       pos = { dx: 0, dy: 0, aberto: true };
-      vista = { x: 0, y: 0, r: Math.max(raiz.offsetWidth, temAviso ? ts.offsetLeft + ts.offsetWidth : 0), b: alt };
+      vista = { x: 0, y: 0, r: raiz.offsetWidth, b: alt };
     }
     if (window.olho) window.olho.altura(alt, pos);
     // a parte da janela que aparece de verdade (recolhido = só a bolinha): o "ler a tela" só tapa isso
@@ -1190,6 +1264,7 @@ new ResizeObserver(medir).observe($('raiz'));
 // A janela não rouba o foco do jogo, e por isso o Windows engole o "apertar" do clique (mousedown):
 // só o "soltar" (mouseup) chega. Então: botão e tarefa agem no soltar; arrastar começa quando o mouse
 // se mexe com o botão segurado em cima do topo, e termina no soltar.
+const PEGA = '.clic, .conteudo.rola'; // o miolo que rola também pega o mouse, senão a roda iria pro jogo
 let sobre = false, arrastando = false, inicioArrasto = null, ultimoSoltar = 0;
 const debug = /[?&]debug/.test(location.search);
 if (debug) {
@@ -1216,7 +1291,7 @@ function pararArrasto() {
 let segurando = null; // 1º movimento com o botão apertado: só vira arrasto depois de 4 px (senão é clique)
 document.addEventListener('mousemove', (e) => {
   if (arrastando) { if (!(e.buttons & 1)) pararArrasto(); return; }
-  setSobre(!!perto(e, '.clic'));
+  setSobre(!!perto(e, PEGA));
   const alvo = perto(e, '.arrasta');
   if (!(e.buttons & 1) || !alvo || perto(e, '.bt')) { segurando = null; return; }
   if (!segurando) { segurando = { x: e.screenX, y: e.screenY }; return; }
@@ -1227,7 +1302,7 @@ document.addEventListener('mousedown', (e) => { if (e.button === 0) e.preventDef
 document.addEventListener('mouseup', (e) => {
   if (e.button !== 0) return;
   segurando = null;
-  if (arrastando) { pararArrasto(); ultimoSoltar = Date.now(); setSobre(!!perto(e, '.clic')); return; }
+  if (arrastando) { pararArrasto(); ultimoSoltar = Date.now(); setSobre(!!perto(e, PEGA)); return; }
   if (Date.now() - ultimoSoltar < 150) return;
   ultimoSoltar = Date.now();
   const bt = perto(e, '.bt');
@@ -1238,29 +1313,47 @@ document.addEventListener('mouseup', (e) => {
   const mn = perto(e, '[data-menu]');
   if (mn) { acaoMenu(mn.dataset.menu); return; }
   if (perto(e, '[data-uso]')) { marcarUso(); return; }
+  if (perto(e, '[data-rola]')) { rolar(); return; }
+  if (perto(e, '[data-log]')) { window.olho.botao('log'); return; }
+  if (perto(e, '[data-mods]')) { verMods = !verMods; render(false); return; }
+  const di = perto(e, '[data-diario]');
+  if (di) { window.olho.botao(`diario-${di.dataset.diario}`); return; }
+  const pg = perto(e, '[data-perigo]');
+  if (pg) { const k = pg.dataset.perigo, sim = !perigos.has(k); if (sim) perigos.add(k); else perigos.delete(k); window.olho.marcarPerigo(k, sim); render(false); return; }
   const ab = perto(e, '[data-aba]');
-  if (ab) { if (ab.dataset.aba !== aba) window.olho.botao(`aba:${ab.dataset.aba}`); return; }
+  if (ab) { if (ab.dataset.aba !== aba) window.olho.botao(`aba:${ab.dataset.aba}`); else if (aba === 'atos') abrirVista('agora'); return; }
   const barra = perto(e, '[data-barra]');
   if (barra) { const r = barra.querySelector('.aj-trilho').getBoundingClientRect(); porPct(50 + ((e.clientX - r.left) / r.width) * 50); return; }
   const aj = perto(e, '[data-aj]');
   if (aj) { acaoAjuste(aj.dataset.aj); return; }
   if (perto(e, '[data-detalhe]')) {
-    const a = ajusteDe(precoAtual);
-    if (a) a.aberto = true;
     if (aba !== 'precos' || modo.recolhido) window.olho.botao('aba:precos'); else render(false);
     return;
   }
+  const an = perto(e, '[data-anuncio]');
+  if (an) { const i = +an.dataset.anuncio; anuncioAberto = anuncioAberto === i ? -1 : i; render(false); const q = document.querySelector('.an-item'); if (q) q.scrollIntoView({ block: 'nearest' }); return; }
+  if (perto(e, '[data-mais]')) { maisAnuncios(); return; }
   const tr = perto(e, '[data-trade]');
   if (tr) { window.olho.botao(`trade:${tr.dataset.trade}`); return; }
   const ct = perto(e, '[data-cat]');
   if (ct) { catAtual = ct.dataset.cat; carregarTabela(); render(false); return; }
   if (perto(e, '[data-ler]')) { window.olho.botao('tela-parar'); return; }
   const hs = perto(e, '[data-hist]');
-  if (hs) { const p = historico[+hs.dataset.hist]; if (p) { historico = [p, ...historico.filter((h) => h !== p)]; precoAtual = p; render(true); } return; }
-  const fx = perto(e, '[data-faltou]');
-  if (fx) { abrirFaltou(+fx.dataset.faltou); return; }
+  if (hs) { const p = historico[+hs.dataset.hist]; if (p) { historico = [p, ...historico.filter((h) => h !== p)]; precoAtual = p; anuncioAberto = -1; soNoItem.clear(); render(true); } return; }
+  const db = perto(e, '[data-dobra]');
+  if (db) { const k = db.dataset.dobra, f = !estaFechado(k); if (k.startsWith('abre')) { if (f) abertos.delete(k); else abertos.add(k); render(false); return; } if (itemNaFrente()) { if (f) soNoItem.delete(k); else { soNoItem.add(k); fechados.delete(k); } render(false); return; } if (f) fechados.add(k); else fechados.delete(k); window.olho.ajustar('fechados', [...fechados]); render(false); return; }
+  const vs = perto(e, '[data-vista]');
+  if (vs) { abrirVista(vs.dataset.vista); return; }
+  const at = perto(e, '[data-ato]');
+  if (at) { abrirVista(vista === 'falta' ? 'falta' : 'ato', +at.dataset.ato); return; }
+  const ar = perto(e, '[data-area]');
+  if (ar) { const id = ar.dataset.area; previa = id === daArea() ? null : id; vista = 'agora'; atoVisto = null; render(true); return; }
+  const fx = perto(e, '[data-faltou]'); // no aviso "ficou tarefa pra trás": abre o painel na lista
+  if (fx) { const t = fx.closest('.toast'); if (t) t.remove(); if (modo.recolhido || aba !== 'atos') window.olho.botao('abrir:atos'); abrirVista('falta', +fx.dataset.faltou); return; }
+  const ex = perto(e, '[data-explica]');
+  if (ex) { const k = ex.dataset.explica; if (explicadas.has(k)) explicadas.delete(k); else explicadas.add(k); render(false); return; }
   const li = perto(e, '.tarefa');
-  if (li && li.dataset.id && !previa) alternarTarefa(li.dataset.id);
+  if (li && li.dataset.id) alternarTarefa(li.dataset.id);
 });
 
 // ---------- eventos ----------
@@ -1272,12 +1365,12 @@ async function aplicar(d) {
   else if (d.perso !== undefined) await carregarProg();
   if (d.tipo === 'area' && d.area !== antesArea) {
     previa = null;
-    faltou = null; faltouIds = null;
-    if (ehPrint && est.faltou) { faltou = est.faltou; faltouIds = idsFaltando(faltou); }
+    vista = 'agora'; atoVisto = null; faltouIds = null;
+    if (ehPrint && est.faltou) { vista = 'falta'; atoVisto = est.faltou; faltouIds = idsFaltando(atoVisto); }
     const r = acharArea(est.area, est.nome);
     const chave = est.area;
     render(true);
-    if (r && r.a.tipo !== 'liga' && chave !== ultimaChave && !ehPrint) toast(avisoEntrada(r), 'dica', 11000);
+    if (r && r.a.tipo !== 'liga' && chave !== ultimaChave && !ehPrint && modo.recolhido && !noEndgame()) toast(avisoEntrada(r), 'dica so-pt', 11000);
     avisoAtoAnterior(r ? r.ato : atoAtual());
     ultimaChave = chave;
     return;
@@ -1301,17 +1394,16 @@ function navegar(d) {
   else if (n < 0) alvo = G.atos[atoN - 1] ? G.atos[atoN - 1].ordem[G.atos[atoN - 1].ordem.length - 1] : ato.ordem[0];
   else alvo = ato.ordem[n];
   previa = alvo === est.area ? null : alvo;
-  faltou = null; faltouIds = null;
-  clearTimeout(previaTimer);
-  previaTimer = setTimeout(() => { previa = null; render(true); }, 25000);
+  vista = 'agora'; atoVisto = null;
   render(true);
 }
 
 window.olho.aoEstado(aplicar);
 window.olho.aoModo((m) => {
-  if (m.folga) folga = m.folga;
+  if (m.folga) { folga = m.folga; desenharMenu(); }
+  aplicarVista(m.vista);
   const abriu = modo.recolhido && !m.recolhido;
-  modo = { ...modo, mover: m.mover, compacto: m.compacto, recolhido: !!m.recolhido };
+  modo = { ...modo, mover: m.mover, recolhido: !!m.recolhido };
   if (!modo.recolhido) fecharMenu();
   if (abriu) { const p = $('painel'); p.classList.remove('abrindo'); void p.offsetWidth; p.classList.add('abrindo'); }
   const trocou = m.aba && m.aba !== aba;
@@ -1338,6 +1430,10 @@ window.olho.aoInventario((d) => {
   invAtual = d;
   if (aba === 'precos') render(false);
 });
+window.olho.aoDiario((d) => { diario = d || null; if (aba === 'mapas' && !modo.recolhido) render(false); });
+window.olho.aoPerigos((l) => { perigos = new Set(l || []); if (aba === 'precos' && !modo.recolhido) render(false); });
+window.idioma.aoMudar(() => { desenharMenu(); render(false); }); // número e nome mudam junto com o idioma
+window.olho.aoPrecosLigado((v) => { precosLigado = v; if (aba === 'precos') render(false); });
 window.olho.aoAviso((msg, ms) => toast(`<b>Olho de Gato</b><br>${esc(msg)}`, 'dica', ms || 14000));
 // Ctrl+Shift+E com o painel fechado ou na aba Atos: se não achou a lista, avisa (senão parece que não fez nada)
 window.olho.aoTelaAviso((msg) => { if (!(aba === 'precos' && !modo.recolhido)) toast(`<b>Preços na tela</b><br>${esc(msg)}`, 'dica', 6000); });
@@ -1349,16 +1445,19 @@ window.olho.inicio().then(async (s) => {
   categorias = s.categorias || [];
   precosLigado = s.precos !== false;
   buscas = s.buscas || []; equipados = s.equipados || {};
+  diario = s.diario || null; perigos = new Set(s.perigos || []); versao = s.versao || '';
+  aplicarVista(s.vista);
   if (aba === 'precos' || ehPrint) carregarTabela();
   document.body.classList.toggle('print', ehPrint);
-  modo = { mover: !!s.mover, compacto: !!s.compacto, recolhido: !!s.recolhido };
+  modo = { mover: !!s.mover, recolhido: !!s.recolhido };
+  fechados = new Set(s.fechados || []);
   est = { ...est, ...s };
   await carregarProg();
   render(true);
   if (!ehPrint) {
     if (s.primeira) {
-      toast('<b>Bem-vindo ao Olho de Gato</b><br>1. Deixe o PoE2 em <b>Windowed Fullscreen</b> (Options › Graphics › Display Mode).<br>2. Passe o mouse num item e aperte <b>Ctrl+C</b> pra ver o preço.<br>3. O menu fica no <b>olho perto do relógio</b> do Windows (botão direito).', '', 40000);
-    } else toast('<b>O Olho de Gato está de olho</b><br><b>Arraste</b> pelo topo e <b>clique</b> nas tarefas pra marcar.', '', 9000);
+      toast('<b>Bem-vindo ao Olho de Gato</b><br>1. Deixe o PoE2 em <b>Windowed Fullscreen</b> (Options › Graphics › Display Mode).<br>2. Passe o mouse num item e aperte <b>Ctrl+C</b> pra ver o preço.<br>3. Clique no <b>olho</b> pra abrir o painel. As opções ficam nos <b>Ajustes</b>.', '', 40000);
+    }
     const r = acharArea(est.area, est.nome);
     avisoAtoAnterior(r ? r.ato : atoAtual());
   }

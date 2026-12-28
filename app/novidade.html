@@ -4,88 +4,61 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; script-src 'self'">
 <title>Olho de Gato: o que mudou</title>
-<!-- O recado da atualização: um cartão no alto do jogo, uma vez só, na primeira vez que o jogo abre com a versão nova.
-     Clicar nele (ou apertar uma tecla do Olho de Gato) fecha. O main.js decide quando ele aparece e some. -->
+<!-- As melhorias da versão nova, um passo por vez: imagem grande, uma frase, Próximo. Abre sozinha uma vez, logo depois da
+     atualização, e dá pra pular em qualquer passo (pedido do Buzi, 28/12). Os passos estão no novidade.js; as imagens, em
+     novidades\<idioma>\, saem do teste\gerar-novidades.js, que fotografa o próprio programa. -->
+<link rel="stylesheet" href="tema.css">
 <style>
-@font-face { font-family: "OlhoSC"; src: url("fontes/alegreya-sc.woff2") format("woff2"); }
-@font-face { font-family: "Olho"; src: url("fontes/alegreya.woff2") format("woff2"); }
-:root { --ouro: #e2c48c; --ouro-forte: #f0cd7e; --bronze: #6b5434; --verde: #5ff04c; --texto: #e6ddcb; --sc: "OlhoSC", "Palatino Linotype", Georgia, serif; --rg: "Olho", "Palatino Linotype", Georgia, serif; }
-* { box-sizing: border-box; }
-html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; user-select: none; font-variant-numeric: lining-nums; }
-body { width: 720px; height: 500px; font-family: var(--rg); color: var(--texto); }
-body.print { background: #2a2620; }
-#cartao {
-  position: absolute; left: 24px; right: 24px; top: 40px; padding: 44px 34px 20px; text-align: center; cursor: pointer;
-  background: radial-gradient(120% 90% at 50% 0%, #33230f 0%, #17100a 55%, #0a0705 100%);
-  border: 1px solid #000; outline: 2px solid var(--ouro-forte); outline-offset: -5px;
-  box-shadow: 0 0 0 1px var(--bronze), 0 14px 40px rgba(0, 0, 0, .8), 0 0 34px rgba(240, 190, 90, .45);
-  animation: chega .6s cubic-bezier(.2, .9, .3, 1.15) both, pulsa 2.6s ease-in-out .6s infinite;
-}
-#cartao::before, #cartao::after { content: ""; position: absolute; width: 18px; height: 18px; bottom: 9px; border: 2px solid var(--ouro-forte); border-top: 0; opacity: .8; }
-#cartao::before { left: 9px; border-right: 0; } #cartao::after { right: 9px; border-left: 0; }
-.selo { position: absolute; left: 50%; top: 2px; width: 78px; height: 78px; margin-left: -39px; border-radius: 50%; z-index: 2; pointer-events: none;
-  display: grid; place-items: center; background: radial-gradient(circle at 50% 38%, #4a3213, #130c06 72%);
-  border: 2px solid var(--ouro-forte); box-shadow: 0 0 0 3px #0a0705, 0 0 22px rgba(240, 190, 90, .7); animation: chega .6s cubic-bezier(.2, .9, .3, 1.15) both; }
-.selo svg { width: 60px; height: 60px; }
-.pupila { transform-origin: 32px 20px; animation: pupila 7s ease-in-out infinite; }
-.palpebra { transform-origin: 32px 0; transform: scaleY(0); animation: piscar 5.5s infinite; }
-@keyframes pupila { 0%, 100% { transform: scaleX(1); } 45% { transform: scaleX(2.6); } 55% { transform: scaleX(2.6); } }
-@keyframes piscar { 0%, 91%, 100% { transform: scaleY(0); } 94% { transform: scaleY(.5); } 95.5% { transform: scaleY(.5); } }
-h1 { margin: 2px 0 0; font: normal 31px/1.1 var(--sc); letter-spacing: 1px; color: var(--ouro-forte); text-shadow: 0 2px 0 #000, 0 0 18px rgba(240, 190, 90, .55); }
-.faixa { margin: 8px auto 0; font: normal 19px/1.25 var(--sc); letter-spacing: .5px; color: var(--verde); text-shadow: 0 1px 0 #000, 0 0 14px rgba(95, 240, 76, .45); }
-.faixa svg { width: 19px; height: 19px; vertical-align: -3px; margin-right: 6px; }
-p { margin: 9px 0 0; font-size: 17px; line-height: 1.32; }
-p b { color: #fff; font-weight: normal; border-bottom: 1px solid var(--ouro-forte); }
-.teclas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 15px 0 0; }
-.tecla { padding: 9px 6px 8px; background: rgba(0, 0, 0, .42); border: 1px solid var(--bronze); font-size: 14.5px; line-height: 1.25; color: #cfc4ae; }
-.tecla kbd { display: block; margin-bottom: 4px; font: normal 18px/1.1 var(--sc); letter-spacing: .4px; color: var(--ouro-forte); }
-.extra { margin-top: 10px; font-size: 15px; color: #cfc4ae; }
-.extra i { font-style: normal; color: var(--ouro); }
-.bt { display: inline-block; margin-top: 14px; padding: 7px 34px 9px; font: normal 19px/1.1 var(--sc); letter-spacing: .8px; color: #1a1107;
-  background: linear-gradient(180deg, #f7dd9b, #c99a45); border: 1px solid #000; box-shadow: 0 0 0 1px var(--ouro-forte), 0 0 16px rgba(240, 190, 90, .5); }
-#cartao:hover .bt { filter: brightness(1.12); }
-@keyframes chega { from { opacity: 0; transform: translateY(-24px) scale(.95); } to { opacity: 1; transform: none; } }
-@keyframes pulsa { 50% { box-shadow: 0 0 0 1px var(--bronze), 0 14px 40px rgba(0, 0, 0, .8), 0 0 54px rgba(240, 190, 90, .7); } }
+.janela .moldura { height: calc(100vh - 20px) !important; display: grid; grid-template-columns: 340px 1fr; padding: 0; overflow: hidden; }
+.lado { display: flex; flex-direction: column; min-width: 0; padding: 24px 26px 22px; }
+.marca-v { display: flex; align-items: center; gap: 12px; color: var(--texto-2); font-weight: 600; }
+.marca-v .olho { width: 44px; height: 44px; }
+.fala { margin: auto 0; }
+.janela h1 { flex: none; margin: 0; font-size: 31px; line-height: 1.16; }
+.fala p { margin-top: 14px; font-size: 17px; line-height: 1.45; color: var(--texto); text-wrap: pretty; }
+.trilho { display: flex; gap: 5px; margin-bottom: 16px; }
+.trilho i { flex: 1; height: 5px; border-radius: 3px; background: var(--veio); transition: background-color var(--normal-t); }
+.trilho i.foi { background: var(--mel); }
+.vai { display: flex; gap: 10px; }
+.vai .botao { min-height: 46px; font-size: 16px; }
+#proximo { flex: 1; }
+#pular { width: 100%; margin-top: 10px; }
+.palco { position: relative; overflow: hidden; background: var(--noite); border-left: 1px solid #000; }
+.cena { position: absolute; inset: 0; transition: transform 900ms var(--suave) 260ms; }
+.cena img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* o destaque: a luz fica só no que interessa, e o resto escurece */
+.luz { position: absolute; border: 2px solid var(--mel); border-radius: var(--canto, 11px); box-shadow: 0 0 0 1200px rgb(8 5 5 / var(--veu, .56)), 0 0 22px rgb(255 150 60 / .5); transition: opacity 420ms ease 420ms; }
+.mao { position: absolute; width: 34px; height: 34px; margin: -3px 0 0 -7px; filter: drop-shadow(0 2px 3px rgb(0 0 0 / .8)); transition: transform 800ms var(--suave) 700ms, opacity 200ms ease 700ms; }
+.mao path { fill: #fff8f0; stroke: #1a1213; stroke-width: 1.6; stroke-linejoin: round; }
+.onda { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; border: 3px solid var(--mel-claro); border-radius: 50%; opacity: 0; animation: onda 2200ms ease-out 1500ms infinite; }
+@keyframes onda { 0% { transform: scale(.25); opacity: .95; } 38%, 100% { transform: scale(1.15); opacity: 0; } }
+.chegando .cena { transform: none !important; transition: none; }
+.chegando .luz { opacity: 0; transition: none; }
+.chegando .mao { transform: translate(90px, 110px); opacity: 0; transition: none; }
+.palco > .veu { position: absolute; inset: 0; background: var(--noite); opacity: 0; pointer-events: none; transition: opacity 260ms ease; }
+.chegando > .veu { opacity: 1; transition: none; }
+/* o cartaz do Discord: a mesma página, sem os botões */
+body.cartaz .vai, body.cartaz #pular { display: none; }
+body.cartaz .trilho { margin-bottom: 4px; }
+body.cartaz .onda { animation: none; opacity: .9; transform: scale(.8); }
 </style>
 </head>
-<body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <defs>
-    <radialGradient id="iris" cx="50%" cy="50%" r="55%">
-      <stop offset="0" stop-color="#fff1b8"/>
-      <stop offset=".35" stop-color="#f0c060"/>
-      <stop offset=".75" stop-color="#d9824a"/>
-      <stop offset="1" stop-color="#7a2e0c"/>
-    </radialGradient>
-    <clipPath id="formato"><path d="M2 20 Q32 -6 62 20 Q32 46 2 20 Z"/></clipPath>
-    <symbol id="olho-desenho" viewBox="0 0 64 40">
-      <path d="M2 20 Q32 -6 62 20 Q32 46 2 20 Z" fill="#0c0804" stroke="#c8aa6e" stroke-width="2"/>
-      <g clip-path="url(#formato)">
-        <!-- o globo (íris, pupila e brilho) anda junto: com um aviso aberto ao lado, o olho OLHA pra ele (--olhar) -->
-        <g class="globo">
-          <circle cx="32" cy="20" r="15" fill="url(#iris)"/>
-          <ellipse class="pupila" cx="32" cy="20" rx="3.2" ry="13" fill="#050300"/>
-          <circle cx="37" cy="14" r="2.6" fill="#fff" opacity=".85"/>
-        </g>
-        <rect class="palpebra" x="0" y="-2" width="64" height="44" fill="#120d08"/>
-      </g>
-    </symbol>
-  </defs>
-</svg>
-<div class="selo"><svg><use href="#olho-desenho"/></svg></div>
-<div id="cartao">
-  <h1>Olho de Gato atualizado</h1>
-  <div class="faixa"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M10 1.6 17 4v5.4c0 4.300-2.900 7.400-7 9-4.100-1.600-7-4.700-7-9V4z"/><path d="m6.600 9.700 2.500 2.600 4.400-4.900"/></svg>Agora ele segue a regra da GGG, pra evitar banimento</div>
-  <p>Antes, ele lia a tela sozinho de tempo em tempo, e a regra não deixa. Agora ele só lê <b>uma vez, quando você aperta a tecla</b>.</p>
-  <div class="teclas">
-    <div class="tecla"><kbd>Ctrl+C</kbd>preço do item embaixo do mouse</div>
-    <div class="tecla"><kbd data-t="precos">Ctrl+Shift+E</kbd>preços do inventário, da Expedição e do Ritual</div>
-    <div class="tecla"><kbd data-t="missoes">Ctrl+Shift+Q</kbd>lê as missões e marca o guia</div>
-  </div>
-  <p class="extra">Rolou a lista? É só apertar de novo. Quer outra tecla? <i>Botão direito no olho perto do relógio › Trocar as teclas.</i></p>
-  <p class="extra"><i>Pedidos de vocês que entraram:</i> preço no Ritual, busca com 90% dos mods, com barrinha pra mudar, e o painel que volta sozinho pro olho.</p>
-  <span class="bt">Entendi</span>
+<body class="janela solta">
+<div class="moldura">
+  <section class="lado">
+    <div class="marca-v"><img class="olho" src="ui/olho.png" alt=""><span id="conta"></span></div>
+    <div class="fala"><h1 id="titulo"></h1><p id="frase"></p></div>
+    <div class="trilho" id="trilho"></div>
+    <div class="vai"><button class="botao" type="button" id="voltar">Voltar</button><button class="botao forte" type="button" id="proximo">Próximo</button></div>
+    <button class="botao" type="button" id="pular">Pular as melhorias</button>
+  </section>
+  <section class="palco" id="palco">
+    <div class="cena" id="cena"><img id="foto" alt=""><div class="luz" id="luz"></div><div class="onda" id="onda"></div><svg class="mao" id="mao" viewBox="0 0 24 24"><path d="M5 2.5 19 12l-6.4 1.1 3.7 6.9-3 1.6-3.7-7L5 19z"/></svg></div>
+    <div class="veu"></div>
+  </section>
 </div>
+<script src="idioma.js"></script>
+<script src="novidades/alvos.js"></script>
 <script src="novidade.js"></script>
 </body>
 </html>
