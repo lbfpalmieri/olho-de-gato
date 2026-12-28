@@ -38,11 +38,14 @@ body.print { background: #000 var(--fx, 0) var(--fy, 0) / var(--fl, auto) auto n
 .casa.barato { font-weight: 600; color: #bdb2ac; background: rgb(14 11 12 / .62); border-color: transparent; box-shadow: none; }
 .casa.incerto { color: var(--texto-2); }
 .casa.nada { font-weight: 600; color: var(--texto-2); }
+.casa.nada > span { margin-block: -2px; padding-block: 2px; } /* a perna do "g" de "sem igual" */
 .casa.pendente { min-width: 18px; color: var(--texto-2); } /* Ctrl+C pegou: o preço vem */
 /* Ctrl+C num item: a borda na cor da raridade */
 .casa.cc { padding: 2px 5px 3px; font-size: 13px; background: rgb(14 11 12 / .95); border-color: var(--magico); }
 .casa.cc.raro { border-color: var(--raro); } .casa.cc.unico { border-color: var(--unico); } .casa.cc.normal { border-color: var(--normal); }
 .casa.cc.com-aj { padding-right: 2px; }
+/* o mais caro da tela quando veio do Ctrl+C (ou sem o número da pilha): a letra escura só vale com o fundo aceso junto */
+.casa.melhor:is(.cc, .incerto, .nada, .pendente) { color: var(--na-brasa); background: var(--g-brasa); }
 /* o botão da busca detalhada, ao lado do preço do Ctrl+C */
 .aj-bt { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 19px; margin-left: 3px; color: var(--mel-claro); background: var(--ferro-claro); border: 1px solid #4b4144; border-radius: 4px; cursor: pointer; transition: color var(--rapido), border-color var(--rapido); }
 .aj-bt:hover { color: var(--luz); border-color: var(--mel); }
