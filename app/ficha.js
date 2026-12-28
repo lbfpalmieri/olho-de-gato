@@ -6,8 +6,8 @@
     ['dps', 'DPS', 0, ''], ['pdps', 'DPS físico', 0, ''], ['edps', 'DPS elemental', 0, ''], ['cdps', 'DPS de caos', 0, ''],
     ['crit', 'crítico', 1, '%'], ['aps', 'ataques/s', 2, ''],
     ['ar', 'armadura', 0, ''], ['ev', 'evasão', 0, ''], ['es', 'escudo', 0, ''],
-    ['vida', 'vida', 0, ''], ['mana', 'mana', 0, ''], ['espirito', 'espírito', 0, ''],
-    ['res', 'resistência', 0, '%'], ['rescaos', 'res. de caos', 0, '%'], ['mov', 'velocidade', 0, '%'],
+    ['vida', 'vida', 0, ''], ['res', 'resistência', 0, '%'], ['rescaos', 'res. de caos', 0, '%'], ['mov', 'velocidade', 0, '%'],
+    ['espirito', 'espírito', 0, ''], ['mana', 'mana', 0, ''],
     ['forca', 'força', 0, ''], ['des', 'destreza', 0, ''], ['int', 'inteligência', 0, ''],
   ];
   // o que cada mod soma (o texto do mod com # no lugar dos números, em inglês)

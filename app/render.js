@@ -681,6 +681,7 @@ function render(animar) {
 // ---------- aba Preços (price check) ----------
 const COR_RARIDADE = { Unique: 'unico', Rare: 'raro', Magic: 'magico', Currency: 'moeda', Gem: 'gema', Normal: 'normal' };
 const pct = (v) => `<span class="${v >= 0 ? 'sobe' : 'desce'}">${v >= 0 ? '+' : ''}${Math.round(v)}%</span>`;
+const preco = (t) => window.moedas.html(t); // o preço escrito ("4 ex") vira número + imagem da moeda
 function nomeItem(p) { const it = (p && p.item) || {}; return it.nome || it.base || 'item'; }
 // o preço do site de trade: com poucos parecidos à venda, a faixa (ex.: 50 a 120 ex) em vez de um número só
 function valorTrade(p) { return p.faixaTxt || `≈ ${p.estimativaTxt || ((p.precos || [])[0] || {}).txt || '?'}`; }
@@ -711,13 +712,20 @@ function linhaArma(p) {
   const a = window.ficha.arma(fichaDe(p));
   return a ? `<div class="fi-arma"><b>${a.dps} DPS</b> <span>${esc(a.partes.join(' · '))}</span></div>` : '';
 }
-function linhaComparar(p, max) {
+// o que você ganha e o que perde se trocar o seu por este: duas linhas, separadas do preço por um risco (28/12). curto = o
+// balão ao lado do olho: os 3 mais importantes de cada lado e quantos ficaram de fora; no painel vai tudo
+function linhaComparar(p, curto) {
   const f = fichaDe(p), m = meuDaClasse(f);
   if (!m) return '';
-  if (ehMeu(f)) return '<div class="fi-comp"><i>É o que você usa</i></div>';
-  const d = window.ficha.comparar(f, m) || [];
-  const itens = d.slice(0, max).map((x) => `<span class="${x.bom ? 'sobe' : 'desce'}">${esc(x.txt)} ${esc(window.idioma.t(x.nome))}</span>`).join(' ');
-  return `<div class="fi-comp"><i>Contra ${esc(m.nome)}:</i> ${itens || 'dá no mesmo'}</div>`;
+  if (ehMeu(f)) return '<div class="fi-comp"><div class="fi-tit">É o que você usa</div></div>';
+  const d = (window.ficha.comparar(f, m) || []).filter((x) => !curto || !/^(pdps|edps|cdps)$/.test(x.k));
+  const linha = (nome, cls, l) => {
+    if (!l.length) return '';
+    const fica = curto && l.length > 4 ? l.slice(0, 3) : l, resto = l.length - fica.length;
+    return `<b class="${cls}">${nome}</b><div>${fica.map((x) => `<span><b class="${cls}">${esc(x.txt.slice(1))}</b> ${esc(window.idioma.t(x.nome))}</span>`).join('')}${resto ? `<span class="fi-mais">e mais ${resto}</span>` : ''}</div>`;
+  };
+  const g = linha('Ganha', 'sobe', d.filter((x) => x.bom)), q = linha('Perde', 'desce', d.filter((x) => !x.bom));
+  return `<div class="fi-comp"><div class="fi-tit">No lugar de ${esc(m.nome)}</div>${g || q ? `<div class="fi-lados">${g}${q}</div>` : '<div>dá no mesmo</div>'}</div>`;
 }
 // "Eu uso este" guarda os números deste item; se ele já é o seu, o mesmo botão esquece
 function botaoUso(p) {
@@ -789,12 +797,12 @@ function numeroDoAnuncio(p, a) { // o número que mais pesa naquele tipo de item
 function listaAnuncios(p) {
   const l = p.anuncios || [];
   if (!p.total) return p.id ? `<div class="acoes">${botaoTrade(p)}</div>` : '';
-  if (!l.length) return `${p.precos && p.precos.length ? `<div class="p-chips">${p.precos.map((x) => `<span>${esc(x.txt)}</span>`).join('')}</div>` : ''}${p.id ? `<div class="acoes">${botaoTrade(p)}</div>` : ''}`;
+  if (!l.length) return `${p.precos && p.precos.length ? `<div class="p-chips">${p.precos.map((x) => `<span>${preco(x.txt)}</span>`).join('')}</div>` : ''}${p.id ? `<div class="acoes">${botaoTrade(p)}</div>` : ''}`;
   const f = fichaDe(p), n = (f && f.n) || {}, col = n.dps ? 'DPS' : n.ar || n.ev || n.es ? 'Defesa' : '', mods = (p.filtros || []).filter((x) => x.tipo === 'mod').length;
   let h = `<div class="an${col ? '' : ' sem-num'}"><div class="an-cab"><span>Preço</span>${col ? `<span title="verde: melhor que o seu">${col}</span>` : ''}<span>${mods ? 'Mods iguais' : ''}</span><span>Nível</span><span>Há</span></div><div class="an-lista">`;
   h += l.map((a, i) => {
     const x = col ? numeroDoAnuncio(p, a) : null;
-    const dela = `<div class="an-linha clic${i === anuncioAberto ? ' on' : ''}" data-anuncio="${i}"><b>${esc(a.txt)}</b>${col ? `<span class="${!x || Math.abs(x.melhor) < 1 ? '' : x.melhor > 0 ? 'sobe' : 'desce'}">${x ? x.txt : '-'}</span>` : ''}<span>${mods ? `${a.iguais} de ${mods}` : ''}</span><span>${a.nivel || ''}</span><span>${a.em ? idade(a.em).replace('agora', '1 min') : ''}</span></div>`;
+    const dela = `<div class="an-linha clic${i === anuncioAberto ? ' on' : ''}" data-anuncio="${i}"><b>${preco(a.txt)}</b>${col ? `<span class="${!x || Math.abs(x.melhor) < 1 ? '' : x.melhor > 0 ? 'sobe' : 'desce'}">${x ? x.txt : '-'}</span>` : ''}<span>${mods ? `${a.iguais} de ${mods}` : ''}</span><span>${a.nivel || ''}</span><span>${a.em ? idade(a.em).replace('agora', '1 min') : ''}</span></div>`;
     if (i !== anuncioAberto) return dela;
     const corpo = a.mods.length ? `<ul>${a.mods.map((m) => `<li class="${m.seu ? 'seu' : ''}${m.extra ? ' extra' : ''}">${seloTier(m.tier)}<span>${esc(m.t)}</span></li>`).join('')}</ul>` : '<p class="p-sub">sem mods</p>';
     return `${dela}<div class="an-item"><div class="an-nome">${esc(a.nome)}${a.base && a.base !== a.nome ? ` <i>${esc(a.base)}</i>` : ''}</div>${corpo}</div>`;
@@ -828,14 +836,14 @@ function blocoPreco(p) {
       : `<span class="u-busca">${p.fila ? `na fila do trade (${p.fila} na frente)…` : 'procurando o preço…'}</span>`;
   } else if (p.erro) resto = `<div class="p-erro">${esc(p.erro)}</div>`;
   else if (p.fonte === 'ninja') {
-    valor = esc(it.pilha > 1 ? p.totalTxt : p.unitTxt);
-    sub = `<span>${it.pilha > 1 ? `${it.pilha} juntos · <b>${esc(p.unitTxt)}</b> cada · ` : ''}poe.ninja${p.variacao != null ? ` · 7 dias: ${pct(p.variacao)}` : ''}${p.anuncios ? ` · ${p.anuncios} à venda` : ''}</span>`;
+    valor = preco(it.pilha > 1 ? p.totalTxt : p.unitTxt);
+    sub = `<span>${it.pilha > 1 ? `${it.pilha} juntos · <b>${preco(p.unitTxt)}</b> cada · ` : ''}poe.ninja${p.variacao != null ? ` · 7 dias: ${pct(p.variacao)}` : ''}${p.anuncios ? ` · ${p.anuncios} à venda` : ''}</span>`;
   } else if (p.fonte === 'ninja-base') {
     sub = '<span>Único sem identificar. Pode ser:</span>';
-    resto = `<ul class="p-lista">${(p.possiveis || []).map((x) => `<li><span>${esc(x.nome)}</span><b>${esc(x.txt)}</b></li>`).join('')}</ul>`;
+    resto = `<ul class="p-lista">${(p.possiveis || []).map((x) => `<li><span>${esc(x.nome)}</span><b>${preco(x.txt)}</b></li>`).join('')}</ul>`;
   } else if (p.fonte === 'trade') {
     if (p.total) {
-      valor = esc(valorTrade(p));
+      valor = preco(valorTrade(p));
       sub = `<span>${quantos(p)} à venda ${esc(p.regra || '')}</span>`;
       if (p.poucos) avisos += `<div class="p-aviso">${p.total < 5 ? `Só ${p.total} ${p.total === 1 ? 'parecido' : 'parecidos'} à venda` : 'Cada vendedor pede um preço'}: não dá pra cravar o valor.</div>`;
       if (p.todos) avisos += '<div class="p-aviso">Nenhum com compra automática: conta também quem vende pessoalmente, e aí pode ter isca.</div>';
@@ -844,7 +852,7 @@ function blocoPreco(p) {
   } else sub = '<span>sem preço</span>';
   const botoes = p.estado === 'buscando' ? '' : botaoMods(p) + botaoUso(p);
   return `<div class="u r-${cor}"><div class="u-topo"><div class="u-nome">${esc(it.nome || it.base || 'item')}${duasLinhas ? `<span class="base">${esc(it.base)}</span>` : ''}</div>${valor ? `<div class="u-valor">${valor}</div>` : ''}</div>`
-    + `${sub ? `<div class="u-sub">${sub}</div>` : ''}${avisos}${linhaArma(p)}${linhaComparar(p, 8)}${blocoMods(p)}${blocoMapa(p)}${botoes ? `<div class="acoes">${botoes}</div>` : ''}${resto}</div>`;
+    + `${sub ? `<div class="u-sub">${sub}</div>` : ''}${avisos}${linhaArma(p)}${linhaComparar(p)}${blocoMods(p)}${blocoMapa(p)}${botoes ? `<div class="acoes">${botoes}</div>` : ''}${resto}</div>`;
 }
 
 // ---------- ajustar o filtro da busca: ligar/desligar cada mod e mudar o mínimo, depois "Buscar de novo" ----------
@@ -971,7 +979,7 @@ async function buscarDeNovo(a) {
 // ---------- ler a tela (Expedição, Ritual, inventário): o preço aparece em cima do jogo ----------
 function cartaoTela() {
   const t = telaAtual || {};
-  const linhas = (l) => `<ol class="p-tab tela">${l.map((x, i) => `<li class="${i === 0 ? 'melhor' : ''}"><span>${x.qtd > 1 ? `${x.qtd}x ` : ''}${esc(x.nome)}</span><b>${esc(x.txt)}</b></li>`).join('')}</ol>`;
+  const linhas = (l) => `<ol class="p-tab tela">${l.map((x, i) => `<li class="${i === 0 ? 'melhor' : ''}"><span>${x.qtd > 1 ? `${x.qtd}x ` : ''}${esc(x.nome)}</span><b>${preco(x.txt)}</b></li>`).join('')}</ol>`;
   let corpo = '';
   if (t.lendo) corpo = '<p class="p-sub">Lendo a tela…</p>';
   else if (t.erro) corpo = `<p class="p-erro">${esc(t.erro)}</p>`;
@@ -987,7 +995,7 @@ function cartaoTela() {
     corpo += `<p class="p-sub">O preço está em cima de cada casa do inventário e sai sozinho.${invAtual.marcas ? ` ${invAtual.marcas} pelo Ctrl+C.` : ''}</p>`;
     if (it.length) {
       corpo += linhas(it.slice(0, 6));
-      if (it.length > 1 && invAtual.totalTxt) corpo += `<p>Total: <b>${esc(invAtual.totalTxt)}</b></p>`;
+      if (it.length > 1 && invAtual.totalTxt) corpo += `<p>Total: <b>${preco(invAtual.totalTxt)}</b></p>`;
     } else if (!invAtual.marcas) corpo += '<p class="p-sub">Nenhuma moeda ou runa reconhecida. Item raro é no Ctrl+C.</p>';
   }
   if (!corpo) return '';
@@ -999,7 +1007,7 @@ function cartaoTabela() {
   let corpo = `<div class="seg cats">${categorias.map((c) => `<span class="clic${c.id === catAtual ? ' on' : ''}" data-cat="${esc(c.id)}">${esc(c.rotulo)}</span>`).join('')}</div>`;
   if (!tabelaAtual || tabelaAtual.cat !== catAtual) corpo += '<p class="p-sub">Carregando…</p>';
   else if (!tabelaAtual.itens.length) corpo += `<p class="p-erro">${esc(tabelaAtual.erro || 'sem preços agora (o poe.ninja não respondeu)')}</p>`;
-  else corpo += `<ol class="p-tab">${tabelaAtual.itens.slice(0, 10).map((x) => `<li><span>${esc(x.nome)}</span><b>${esc(x.txt)}</b></li>`).join('')}</ol>`;
+  else corpo += `<ol class="p-tab">${tabelaAtual.itens.slice(0, 10).map((x) => `<li><span>${esc(x.nome)}</span><b>${preco(x.txt)}</b></li>`).join('')}</ol>`;
   const em = tabelaAtual && tabelaAtual.cat === catAtual && tabelaAtual.em;
   return dobra('tabela', 'c-tabela', '', 'Os mais caros de cada tipo', corpo, em ? `poe.ninja, ${idade(em) === 'agora' ? 'agora' : `há ${idade(em)}`}` : 'poe.ninja');
 }
@@ -1016,7 +1024,7 @@ function telaPrecos() {
   }
   h += cartaoTela() + cartaoTabela();
   if (historico.length > 1) {
-    h += dobra('hist', 'c-hist', '', 'Últimos itens', `<ul class="p-hist">${historico.slice(1, 6).map((p, i) => `<li class="clic" data-hist="${i + 1}"><span>${esc(nomeItem(p))}</span><b>${esc(valorCurto(p))}</b>${ic('seta')}</li>`).join('')}</ul>`);
+    h += dobra('hist', 'c-hist', '', 'Últimos itens', `<ul class="p-hist">${historico.slice(1, 6).map((p, i) => `<li class="clic" data-hist="${i + 1}"><span>${esc(nomeItem(p))}</span><b>${preco(valorCurto(p))}</b>${ic('seta')}</li>`).join('')}</ul>`);
   }
   return h;
 }
@@ -1031,18 +1039,18 @@ function blocoPrecoCurto(p) {
     const espera = p.esperaAte > Date.now();
     valor = `<span class="pc-busca${espera ? ' buscando" data-ate="' + p.esperaAte : ''}">${esc(espera ? textoEspera(p.esperaAte) : p.fila ? `na fila do trade (${p.fila} na frente)…` : 'procurando o preço…')}</span>`;
   } else if (p.erro) valor = `<span class="pc-erro">${esc(p.erro)}</span>`;
-  else if (p.fonte === 'ninja') { valor = esc(it.pilha > 1 ? p.totalTxt : p.unitTxt); if (it.pilha > 1) sub = `${esc(p.unitTxt)} cada`; }
+  else if (p.fonte === 'ninja') { valor = preco(it.pilha > 1 ? p.totalTxt : p.unitTxt); if (it.pilha > 1) sub = `${preco(p.unitTxt)} cada`; }
   else if (p.fonte === 'ninja-base') {
     const v = p.possiveis || [];
-    valor = !v.length ? '<span class="pc-nada">sem preço</span>' : v.length > 1 ? `${esc(v[v.length - 1].txt)} a ${esc(v[0].txt)}` : esc(v[0].txt);
+    valor = !v.length ? '<span class="pc-nada">sem preço</span>' : v.length > 1 ? preco(`${v[v.length - 1].txt} a ${v[0].txt}`) : preco(v[0].txt);
     sub = 'sem identificar';
   } else if (p.fonte === 'trade') {
-    if (p.total) { valor = esc(valorTrade(p)); sub = p.poucos && p.total < 5 ? `só ${p.total} à venda` : `${quantos(p)} à venda`; if (p.todos) sub += ', sem automática'; }
+    if (p.total) { valor = preco(valorTrade(p)); sub = p.poucos && p.total < 5 ? `só ${p.total} à venda` : `${quantos(p)} à venda`; if (p.todos) sub += ', sem automática'; }
     else valor = '<span class="pc-nada">nada parecido à venda</span>';
   } else valor = '<span class="pc-nada">sem preço</span>';
   const abre = p.fonte === 'trade' && p.ref && !p.erro && p.estado !== 'buscando' ? '<span class="botao peq forte clic" data-detalhe="1">Mods e lista</span>' : '';
   const uso = p.estado !== 'buscando' ? botaoUso(p) : '';
-  return `<div class="pc r-${cor}"><div class="pc-nome">${esc(it.nome || it.base || 'item')}</div><div class="pc-linha"><b class="pc-valor">${valor}</b>${sub ? `<span class="pc-sub">${sub}</span>` : ''}</div>${linhaArma(p)}${linhaComparar(p, 5)}${it.mapa ? avisoMapa(it.mapa, true) : ''}${abre || uso ? `<div class="acoes">${abre}${uso}</div>` : ''}</div>`;
+  return `<div class="pc r-${cor}"><div class="pc-nome">${esc(it.nome || it.base || 'item')}</div><div class="pc-linha"><b class="pc-valor">${valor}</b>${sub ? `<span class="pc-sub">${sub}</span>` : ''}</div>${linhaArma(p)}${linhaComparar(p, true)}${it.mapa ? avisoMapa(it.mapa, true) : ''}${abre || uso ? `<div class="acoes">${abre}${uso}</div>` : ''}</div>`;
 }
 // o preço chegou (ou começou a procurar): na aba Preços entra no painel; na aba Atos (ou recolhido) vira o aviso
 // pequeno, que some em 6 s (o erro em 8 s; com o mouse em cima, espera ele sair)

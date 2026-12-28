@@ -200,9 +200,14 @@ body.print { background: radial-gradient(circle at 70% 25%, #3a3226 0%, #1a1611 
 .desce { color: var(--perigo); }
 .fi-arma { font-size: 14px; color: var(--texto-2); }
 .fi-arma b { font: 600 17px/1.2 var(--titulo); }
-.fi-comp { font-size: 14px; color: var(--texto-2); }
-.fi-comp i { font-style: normal; }
-.fi-comp span { display: inline-block; margin-right: 8px; white-space: nowrap; }
+/* a comparação com o que você usa: um risco separa do preço, e cada lado tem a sua linha */
+.fi-comp { padding-top: 9px; border-top: 1px solid rgb(255 236 226 / .11); font-size: 14px; color: var(--texto-2); }
+.fi-tit { font-size: 13px; color: var(--texto-3); }
+.fi-lados { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 11px; margin-top: 3px; }
+.fi-lados > div { display: flex; flex-wrap: wrap; gap: 0 12px; }
+.fi-lados span { white-space: nowrap; }
+.fi-lados b { font-weight: 700; }
+.fi-mais { color: var(--texto-3); }
 
 /* os mods do item: a categoria (tier) e quanto da faixa ele rolou */
 .md-resumo { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
@@ -336,7 +341,8 @@ body.print { background: radial-gradient(circle at 70% 25%, #3a3226 0%, #1a1611 
 .pc-busca { color: var(--mel); }
 .pc-nada { color: var(--texto-2); }
 .pc-erro { color: #ffb5a6; }
-.toast .fi-arma, .toast .fi-comp, .toast .wy-aviso { margin-top: 5px; }
+.toast .fi-arma, .toast .wy-aviso { margin-top: 5px; }
+.toast .fi-comp { margin-top: 8px; padding-top: 7px; }
 .toast .fi-arma b { font-size: 15px; }
 
 /* ---------- recolhido: só o olho ---------- */

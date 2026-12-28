@@ -14,10 +14,10 @@ const perto = (e, sel) => (e.target && e.target.closest ? e.target.closest(sel) 
 const num = (v, c = 2) => Number(v).toLocaleString(window.idioma.loc(), { maximumFractionDigits: c });
 const ICONE = '<svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><path d="M2 4h7M12 4h2M2 8h2M7 8h7M2 12h8M13 12h1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="10.5" cy="4" r="1.6" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="5.5" cy="8" r="1.6" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="11.5" cy="12" r="1.6" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';
 
-// "165 ex" -> número em destaque e a moeda pequena (cabe na casa e lê mais fácil)
+// "165 ex" -> número em destaque e a imagem da moeda (moedas.js)
 function valorCurto(t) {
-  const m = /^([\d.,]+)\s*(ex|div)(\+?)$/i.exec(String(t == null ? '' : t));
-  return m ? `<b class="v">${esc(m[1])}${m[3] ? '+' : ''}</b><small>${esc(m[2])}</small>` : esc(t);
+  const p = window.moedas.partes(t);
+  return p ? `<b class="v">${esc(p.v)}</b>${window.moedas.img(p.m)}` : window.moedas.html(t);
 }
 let ultimo = '';
 const vivos = new Map(); // k -> elemento do preço
@@ -150,7 +150,7 @@ function desenharCaixa() {
   h += `<span class="botao aj-buscar ${a.buscando ? 'quieto' : 'forte'}" data-buscar="1">${esc(textoBotao(a))}</span>`;
   if (a.erro) h += `<div class="aj-erro">${esc(a.erro)}</div>`;
   else if (a.res) {
-    h += a.res.total ? `<div class="aj-res">${/ a /.test(a.res.txt || '') ? '' : '≈ '}<strong>${esc(a.res.txt || '?')}</strong> · ${a.res.poucos && a.res.total < 5 ? 'só ' : ''}${a.res.total >= 100 ? '100+' : a.res.total} à venda${a.res.todos ? '<br>sem compra automática: conta quem vende pessoalmente' : ''}</div>`
+    h += a.res.total ? `<div class="aj-res">${/ a /.test(a.res.txt || '') ? '' : '≈ '}<strong>${window.moedas.html(a.res.txt || '?')}</strong> · ${a.res.poucos && a.res.total < 5 ? 'só ' : ''}${a.res.total >= 100 ? '100+' : a.res.total} à venda${a.res.todos ? '<br>sem compra automática: conta quem vende pessoalmente' : ''}</div>`
       : '<div class="aj-res nada">Nenhum à venda. Abaixe a % ou desmarque um mod.</div>';
     if (a.res.id) h += `<div class="aj-trade"><span class="botao peq" data-lista="1">Ver a lista</span><span class="botao peq" data-trade="${esc(a.res.id)}">Abrir no trade</span></div>`;
   }
@@ -264,8 +264,8 @@ window.olho.aoRotulos((d) => {
     const direita = x.x < 140;
     const left = direita ? x.r + 8 : x.x - 8;
     // pilha: mostra também o de um; quantidade que o leitor não pegou: "cada" (o preço é de um só)
-    const un = x.qtd > 1 && x.unitTxt ? `<span class="un">${esc(x.unitTxt)} cada</span>` : x.cada ? '<span class="un">cada</span>' : '';
-    return `<div class="rot${x.melhor ? ' melhor' : ''}${direita ? ' direita' : ''}" data-r="${x.r + 8}" style="left:${left}px;top:${meio}px">${esc(x.txt)}${un}</div>`;
+    const un = x.qtd > 1 && x.unitTxt ? `<span class="un">${window.moedas.html(x.unitTxt)} cada</span>` : x.cada ? '<span class="un">cada</span>' : '';
+    return `<div class="rot${x.melhor ? ' melhor' : ''}${direita ? ' direita' : ''}" data-r="${x.r + 8}" style="left:${left}px;top:${meio}px">${window.moedas.html(x.txt)}${un}</div>`;
   }).join('');
   // etiqueta comprida que passaria da beira: vai pro outro lado da linha; se nem ali couber, encosta na beira
   window.idioma.ja();

@@ -43,7 +43,7 @@
     'Com o': 'With the', 'inventário': 'inventory',
     'nenhum à venda': 'none listed', 'sem identificar': 'unidentified', 'esperando o trade (evita bloqueio): {n} s': 'waiting for the trade site (avoids a lockout): {1} s', 'esperando o trade: {n} s': 'waiting for trade: {1} s',
     'procurando o preço…': 'looking up the price…', 'na fila do trade ({n} na frente)…': 'in the trade queue ({1} ahead)…', 'sem preço': 'no price',
-    'é o que você usa': 'this is the one you wear', 'contra {x}:': 'vs {1}:', 'dá no mesmo': 'no difference', 'Não uso mais': 'Stop using', 'Eu uso este': 'I use this',
+    'é o que você usa': 'this is the one you wear', 'No lugar de {x}': 'Instead of {1}', 'ganha': 'gains', 'perde': 'loses', 'e mais {n}': 'and {1} more', 'dá no mesmo': 'no difference', 'Não uso mais': 'Stop using', 'Eu uso este': 'I use this',
     'rolagem média:': 'average roll:', 'livre: {x} e {x}': 'open: {1} and {2}', 'livre: {x}': 'open: {1}', '{n} prefixo': ['{1} prefix', '{1} prefix'], '{n} prefixos': ['{1} prefixes', '{1} prefixes'], '{n} sufixo': ['{1} suffix', '{1} suffix'], '{n} sufixos': ['{1} suffixes', '{1} suffixes'],
     'esconder a rolagem': 'hide the rolls',
     'Cuidado: {x} e mais {n}': 'Watch out: {1} and {2} more', 'Cuidado: {x}': 'Watch out: {1}', 'Nada do que você marcou': 'Nothing you flagged', 'Nenhum mod que você marcou como perigoso': 'No mod you flagged as dangerous',
@@ -58,7 +58,7 @@
     'Só {n} parecido à venda: não dá pra cravar o valor.': 'Only {1} similar item listed: the price is a rough guess.', 'Só {n} parecidos à venda: não dá pra cravar o valor.': 'Only {1} similar items listed: the price is a rough guess.', 'Cada vendedor pede um preço: não dá pra cravar o valor.': 'Every seller asks a different price: this is a rough guess.',
     'Nenhum com compra automática: conta também quem vende pessoalmente, e aí pode ter isca.': 'None with instant buyout: this also counts in-person sellers, and some of those prices are bait.',
     'Nenhum parecido à venda. Desligue ou abaixe algum mod e busque de novo.': 'Nothing similar listed. Turn off or lower a mod and search again.', 'nada parecido à venda': 'nothing similar listed',
-    '{v} a {v}': '{1} to {2}', '{n} a {v}': '{1} to {2}', '7 dias:': '7 days:', '{v} cada': '{1} each', 'cada': 'each', 'Mods e lista': 'Mods and list',
+    '{v} a {v}': '{1} to {2}', '{n} a {n}': '{1} to {2}', '≈ {n} a {n}': '≈ {1} to {2}', 'a {n}': 'to {1}', '{n} a {v}': '{1} to {2}', '7 dias:': '7 days:', '{v} cada': '{1} each', 'cada': 'each', 'Mods e lista': 'Mods and list',
 
     // ---- Preços: os mods da busca e a lista de anúncios ----
     'busquei: {x}': 'searched: {1}', 'Que dão valor': 'Valuable', 'Todos': 'All', 'Exato': 'Exact', 'pelo menos': 'at least', 'de cada': 'of each', 'qualquer': 'any', 'qualquer uma': 'any', 'tem o mod': 'has the mod',
