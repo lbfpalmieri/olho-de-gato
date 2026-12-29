@@ -3,9 +3,10 @@
 // missões que aparece na tela (OCR do Windows, como um print) e marca o que já foi feito.
 // Price check: você aperta Ctrl+C em cima de um item (o próprio jogo copia o texto do item) e ele mostra o preço,
 // pelo poe.ninja ou pelo site de trade oficial (app/preco.js).
-// Buscas salvas: o clique numa delas só COPIA o texto. Quem cola no jogo é a pessoa.
+// Buscas salvas: quando VOCÊ clica numa delas no olho, ele cola o texto na caixa de procurar do jogo (Ctrl+F, Ctrl+V e Enter,
+// uma vez por clique; app/teclar.ps1). É a única hora em que ele aperta tecla. (Saiu na 1.6.0 e voltou na 1.6.1, a pedido do Buzi.)
 // O que ele nunca faz (Buzi, 29/12): não lê o Client.txt nem outro arquivo do jogo, não lê memória, não abre o processo do
-// jogo, não aperta tecla, não clica e não faz nada sozinho. teste\regra-teste.js confere.
+// jogo, não clica e não faz nada sozinho. teste\regra-teste.js confere.
 const { app, BrowserWindow, globalShortcut, Tray, Menu, ipcMain, screen, nativeImage, clipboard, shell, net, session } = require('electron');
 const fs = require('fs');
 const path = require('path');
@@ -25,13 +26,14 @@ const ICONE = path.join(RAIZ, 'icone', 'olho.png');
 const lugares = require('./lugar');
 const LARGURA = lugares.LARGURA;
 const PAGINA = 'https://github.com/lbfpalmieri/olho-de-gato/releases/latest';
-const TERMOS = 3; // versão dos termos de uso (TERMOS.md). Mudou o texto pra valer? Some 1: todo mundo vê e aceita de novo
+const TERMOS = 4; // versão dos termos de uso (TERMOS.md). Mudou o texto pra valer? Some 1: todo mundo vê e aceita de novo
 const TERMOS_EM = 'https://github.com/lbfpalmieri/olho-de-gato/blob/main/TERMOS.md';
 // as regras da GGG que os termos citam: a página oficial, já aberta no trecho (o navegador marca a frase; o que não souber marcar abre na seção)
 const POLITICA = 'https://www.pathofexile.com/developer/docs#policy';
 const REGRAS = {
   geral: POLITICA,
   leitura: `${POLITICA}:~:text=Apps%20that%20use%20information%20sourced%20from%20the%20screen`,
+  macro: `${POLITICA}:~:text=Automation%20of%20key%2Dstrokes`,
   site: 'https://www.pathofexile.com/developer/docs#:~:text=Requests%20for%20access%20to%20any%20other%20internal',
 };
 const GERADOR = 'https://poe2.re/waystone'; // site da comunidade que monta o texto da busca
@@ -1013,9 +1015,9 @@ function iniciar() {
   }
 
   // ---------- buscas salvas (regex da caixa de procurar do baú e da loja) ----------
-  // Um clique numa busca, no olho = o texto fica copiado, e a pessoa cola no jogo (Ctrl+F, Ctrl+V). Da 1.4 à 1.5 o programa
-  // apertava essas teclas por ela; saiu em 29/12, a pedido do Buzi: a regra da GGG pra macro é uma ação só no jogo por
-  // acionamento, e eram três teclas. A área de transferência é só ESCRITA aqui, nunca lida.
+  // Um clique numa busca, no olho = o texto entra UMA vez na caixa de procurar do jogo (pedido do Buzi, 26/12). Só o clique
+  // chega em usarBusca: nenhuma tecla de atalho, nenhum relógio. A área de transferência é só ESCRITA aqui, nunca lida: o
+  // texto fica copiado, e serve de reserva (Ctrl+V na mão) se o jogo não aceitar.
   const minhasBuscas = () => ({ lista: buscasMod.arrumar(cfg.buscas), limite: buscasMod.LIMITE, maximo: buscasMod.MAXIMO });
   function mandarBuscas() { if (win && !win.isDestroyed()) win.webContents.send('buscas', buscasMod.prontas(cfg.buscas)); }
   let buscaWin = null;
@@ -1034,13 +1036,60 @@ function iniciar() {
     buscaWin.once('ready-to-show', () => { if (buscaWin) { buscaWin.show(); buscaWin.focus(); } });
     buscaWin.loadFile(path.join(__dirname, 'buscas.html'));
   }
-  function usarBusca(id) {
+  // o ajudante que aperta as teclas: abre quando o menu do olho abre (já fica pronto pro clique) e fecha 3 min depois
+  let tecProc = null, tecPronto = false, tecEspera = null, tecFim = null;
+  function ligarTeclar() {
+    if (MODO_PRINT || AMB.OLHO_SEM_TECLA || process.platform !== 'win32') return;
+    clearTimeout(tecFim); tecFim = setTimeout(desligarTeclar, 3 * 60000);
+    if (tecProc) return;
+    const p = spawn(POWERSHELL, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'teclar.ps1')], { windowsHide: true });
+    tecProc = p; tecPronto = false;
+    let buf = '';
+    p.stdout.on('data', (d) => {
+      buf += d.toString('utf8');
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+        if (/^pronto/.test(l)) { tecPronto = true; continue; }
+        if (l && tecEspera) { const f = tecEspera; tecEspera = null; f(l); }
+      }
+    });
+    p.stdin.on('error', () => {});
+    p.on('error', () => {});
+    p.on('exit', () => { if (tecProc === p) { tecProc = null; tecPronto = false; if (tecEspera) { const f = tecEspera; tecEspera = null; f('caiu'); } } });
+  }
+  function desligarTeclar() {
+    clearTimeout(tecFim);
+    const p = tecProc; tecProc = null; tecPronto = false;
+    if (p) { try { p.stdin.end('sair\n'); } catch {} setTimeout(() => { try { p.kill(); } catch {} }, 1500); }
+  }
+  let buscando = false;
+  async function usarBusca(id) {
     const b = buscasMod.achar(cfg.buscas, id);
-    if (!b || preso()) return;
-    let ok = true;
-    try { clipboard.writeText(b.texto); } catch { ok = false; }
-    dbg2(`busca salva: ${ok ? 'copiada' : 'não copiou'}`);
-    if (win && !win.isDestroyed()) win.webContents.send('busca-feita', { ok, nome: b.nome });
+    if (!b || buscando || preso()) return;
+    buscando = true;
+    let r = 'caiu', copiou = false;
+    // copia na hora de colar, não antes: o que a pessoa copiar enquanto o ajudante abre não vai parar no jogo
+    const copiar = () => { copiou = true; clipboard.writeText(b.texto); };
+    try {
+      if (buscasMod.pareceChat(b.texto)) r = 'chat'; // começa como mensagem ou comando do jogo: só copia
+      else if (AMB.OLHO_SEM_TECLA) r = 'ok'; // teste: nunca aperta tecla
+      else {
+        ligarTeclar();
+        const ini = Date.now();
+        while (tecProc && !tecPronto && Date.now() - ini < 8000) await dormir(50);
+        if (tecProc && tecPronto) {
+          r = await new Promise((ok) => {
+            const t = setTimeout(() => { tecEspera = null; ok('demorou'); }, 4000);
+            tecEspera = (x) => { clearTimeout(t); ok(x); };
+            try { copiar(); tecProc.stdin.write('buscar\n'); } catch { clearTimeout(t); tecEspera = null; ok('caiu'); }
+          });
+        }
+      }
+    } catch {} finally { buscando = false; }
+    if (!copiou) { try { copiar(); } catch {} }
+    dbg2(`busca salva: ${r}`);
+    if (win && !win.isDestroyed()) win.webContents.send('busca-feita', { r, nome: b.nome });
   }
 
   // ---------- "é o que eu uso": os números do que você tem equipado, pra comparar com o item do próximo Ctrl+C ----------
@@ -1214,7 +1263,7 @@ function iniciar() {
   function verTermos() {
     if (!semAceite() || trancado) return;
     if (termosWin && !termosWin.isDestroyed()) { mostrarCartao(termosWin); return; }
-    termosWin = abrirCartao({ pagina: 'termos.html', titulo: 'Olho de Gato: termos de uso', larg: 640, alt: 858, aoFechar: (w) => { if (termosWin === w) termosWin = null; } });
+    termosWin = abrirCartao({ pagina: 'termos.html', titulo: 'Olho de Gato: termos de uso', larg: 640, alt: 968, aoFechar: (w) => { if (termosWin === w) termosWin = null; } });
   }
   function fecharTermos() { if (termosWin && !termosWin.isDestroyed()) termosWin.destroy(); termosWin = null; }
   function aceitarTermos() {
@@ -1610,6 +1659,7 @@ function iniciar() {
       else if (/^aba:(atos|precos)$/.test(b)) { const doIcone = cfg.recolhido; trocarAba(b.slice(4)); if (doIcone && b === 'aba:precos') comecarVisita(); else fimVisita(); }
       else if (/^abrir:(atos|precos)$/.test(b)) { fimVisita(); trocarAba(b.slice(6)); } // pelo menu do olho: fica aberto até recolher
       else if (b === 'buscas') abrirBuscas();
+      else if (b === 'menu') ligarTeclar(); // o menu do olho abriu: o ajudante da busca já fica pronto
       else if (b.startsWith('busca:')) { if (!MODO_PRINT) usarBusca(b.slice(6)); }
       else if (b === 'teclas') abrirTeclas();
       else if (b === 'ajustes') abrirAjustes();
@@ -1755,6 +1805,7 @@ function iniciar() {
   app.on('will-quit', () => {
     saindo = true;
     if (clipProc) try { clipProc.kill(); } catch {}
+    desligarTeclar();
     globalShortcut.unregisterAll(); ocrParar();
     if (trab) try { trab.terminate(); } catch {}
     for (const a of [tmpFoto, tmpNum]) try { fs.unlinkSync(a); } catch {} // fotos temporárias do inventário

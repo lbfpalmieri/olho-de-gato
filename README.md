@@ -17,7 +17,7 @@
 
 O Olho de Gato nasceu de boa fé, pra facilitar o jogo de quem quisesse usar, de graça. Só que, quando eu publiquei a versão 1.0, eu não tinha feito uma pesquisa minuciosa sobre o que a GGG autoriza ou não em programas que ficam por cima do jogo (os overlays). A 1.0 lia a tela sozinha, várias vezes seguidas, e a regra permite uma leitura por tecla apertada.
 
-A comunidade avisou nos comentários do vídeo, eu fui ler a [política oficial da GGG](https://www.pathofexile.com/developer/docs) e pesquisar o assunto a fundo, e refiz essa parte. **Desde a versão 1.1.0, ele segue essa regra: só lê quando você aperta a tecla, uma vez por aperto.** E desde a 1.6.0 ele não lê nenhum arquivo do jogo e não aperta nenhuma tecla por você.
+A comunidade avisou nos comentários do vídeo, eu fui ler a [política oficial da GGG](https://www.pathofexile.com/developer/docs) e pesquisar o assunto a fundo, e refiz essa parte. **Desde a versão 1.1.0, ele segue essa regra: só lê quando você aperta a tecla, uma vez por aperto.** E desde a 1.6.0 ele não lê nenhum arquivo do jogo.
 
 - **Já tem o Olho de Gato? É só atualizar.** Não precisa desinstalar nada: abra o [instalador novo](https://github.com/lbfpalmieri/olho-de-gato/releases/latest) e ele troca a versão antiga sozinho, com as suas configurações. Só não use mais a 1.0. Da versão 1.2.0 em diante, [atualizar é um clique](https://github.com/lbfpalmieri/olho-de-gato#como-atualizar), dentro do próprio programa.
 - A GGG não aprova nenhum programa de terceiros, então ninguém pode prometer risco zero. Usar é uma decisão sua. Os detalhes estão em [E a regra da GGG?](https://github.com/lbfpalmieri/olho-de-gato#e-a-regra-da-ggg)
@@ -107,9 +107,9 @@ Entrou na próxima área? Clique em **Cheguei em…**, no alto do guia, ou apert
 
 ### Buscas salvas (regex) no clique do olho
 
-Clique no olho: abre um menu pequeno do lado dele. Guarde ali os textos que você usa na caixa de procurar do baú e da loja, cada um com um nome. Clique na busca e ela fica copiada. Com a loja ou o baú aberto, cole com **Ctrl+F** e **Ctrl+V**.
+Clique no olho: abre um menu pequeno do lado dele. Guarde ali os textos que você usa na caixa de procurar do baú e da loja, cada um com um nome. Com a loja ou o baú aberto, clique na busca: ela entra sozinha na caixa de procurar.
 
-O próprio jogo faz a busca. O Olho de Gato só guarda e copia o texto: ele não aperta nenhuma tecla.
+O próprio jogo faz a busca. O Olho de Gato só cola o texto: **um clique seu, uma vez**. Se preferir, o texto fica copiado e você cola com Ctrl+V.
 
 Na janela **Buscas salvas** dá para copiar a lista inteira e mandar para um amigo, ou colar a que ele mandou.
 
@@ -165,15 +165,19 @@ O código inteiro está nesta página, para quem quiser conferir.
 
 **Ele usa:** o texto do item que você copia com Ctrl+C e a imagem da tela do jogo, lida pelo próprio Windows, no seu computador.
 
-**Ele não faz:** não lê nem altera nenhum arquivo do jogo, não lê a memória dele, não aperta tecla, não clica por você, não faz nada sozinho, não pede login, senha ou cookie, e não manda nada sobre você para o autor. Pela internet, só conversa com o site oficial do Path of Exile, com o poe.ninja (preços) e com o GitHub (para saber se saiu versão nova e baixá-la).
+**Ele não faz:** não lê nem altera nenhum arquivo do jogo, não lê a memória dele, não clica por você, não faz nada sozinho, não pede login, senha ou cookie, e não manda nada sobre você para o autor. Pela internet, só conversa com o site oficial do Path of Exile, com o poe.ninja (preços) e com o GitHub (para saber se saiu versão nova e baixá-la).
 
-Até a versão 1.5.0 ele lia o arquivo de registro do jogo (`Client.txt`), para saber a área e contar os mapas, e a busca salva apertava as teclas de colar por você. As duas coisas saíram na 1.6.0.
+**A única hora em que ele aperta tecla** é na busca salva: quando você clica numa delas, ele abre a caixa de procurar do jogo (Ctrl+F), cola o texto (Ctrl+V) e confirma (Enter). Uma vez por clique, só com o jogo na frente. Não quer? É só não usar as buscas salvas.
+
+Até a versão 1.5.0 ele lia o arquivo de registro do jogo (`Client.txt`), para saber a área e contar os mapas. Isso saiu na 1.6.0.
 
 ### E a regra da GGG?
 
 A [política da GGG para programas de terceiros](https://www.pathofexile.com/developer/docs#policy) (em inglês) diz que a tela e a área de transferência só podem ser lidas **uma vez por tecla apertada**. A partir da versão 1.1.0, é assim que o Olho de Gato funciona: Ctrl+C, Ctrl+Shift+E e Ctrl+Shift+Q fazem uma leitura cada, segurar a tecla conta como um aperto só, e ele não lê a tela sozinho em nenhum momento.
 
 ➜ **[Clique aqui para ler a regra na íntegra](https://www.pathofexile.com/developer/docs#policy)**, no site da GGG.
+
+A mesma política diz que um macro tem que ser acionado por você, ter uma função só e fazer uma ação só no jogo. As buscas salvas foram feitas assim: um clique seu cola um texto na caixa de procurar, que só destaca itens na sua tela. Outros programas conhecidos do jogo fazem do mesmo jeito, mas a GGG não publicou uma resposta sobre este caso. O programa vem sem nenhuma busca salva: só usa quem quiser.
 
 **O preço de item raro é o ponto que a regra não libera.** A GGG não tem um endereço oficial para procurar item à venda no PoE 2, e a política diz que não autoriza o uso dos endereços internos do site. O Olho de Gato usa os do site de trade, como os outros programas de preço, sem login e no limite de buscas que o site informa. Não quer correr esse risco? Desligue o preço em **Ajustes** › **Preços**.
 

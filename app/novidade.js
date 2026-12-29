@@ -4,12 +4,11 @@
 const PASSOS = [
   { id: 'lugar', titulo: 'Você diz em que área está', frase: 'Chegou na próxima? Clique no botão, ou aperte Ctrl+Shift+→ sem abrir o painel.' },
   { id: 'lista', titulo: 'Primeira vez? Escolha a sua área', frase: 'Escolha o ato e clique na área em que você está. As suas marcas continuam.' },
-  { id: 'busca', titulo: 'A busca salva agora só copia', frase: 'Clique nela e cole no jogo: Ctrl+F e Ctrl+V.' },
   { id: 'preco', titulo: 'O preço com a imagem da moeda', frase: 'E o que você ganha e perde se trocar o seu item por esse.' },
   { id: 'regra', titulo: 'Menos coisa lida, mais simples', frase: 'Ele não lê mais nenhum arquivo do jogo. Por isso a aba Mapas saiu.' },
 ];
 const $ = (id) => document.getElementById(id);
-const VERSAO = '1.6.0', ZOOM = 1.13;
+const VERSAO = '1.6.1', ZOOM = 1.13;
 let passo = 0, vez = 0;
 $('trilho').innerHTML = PASSOS.map(() => '<i></i>').join('');
 

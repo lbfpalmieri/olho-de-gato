@@ -2,7 +2,10 @@
 // O texto vai pro jogo do jeito que está aqui. A caixa do jogo aceita até 250 letras e corta o resto.
 const LIMITE = 250, MAXIMO = 30, NOME = 40;
 
-const umaLinha = (t) => String(t == null ? '' : t).replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').trim();
+// sem quebra de linha nem letra invisível (elas escondem o começo de um texto que veio de outra pessoa)
+const umaLinha = (t) => String(t == null ? '' : t).replace(/[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]+/g, '').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').trim();
+// no jogo, texto que começa assim é mensagem (@nome, #global…) ou comando (/exit): esse nunca é colado sozinho
+const pareceChat = (t) => /^[/@#$%&_]/.test(umaLinha(t));
 const novoId = (usados) => { let i = 1; while (usados.has(`b${i}`)) i++; return `b${i}`; };
 
 // o que está gravado (ou o que veio da janela) → a lista certa: sem item vazio, sem id repetido, nada maior que o jogo aceita
@@ -42,4 +45,4 @@ function juntar(lista, novas) {
   return { lista: arrumar([...de, ...entram.map(({ nome, texto }) => ({ nome, texto }))]), entraram: entram.length };
 }
 
-module.exports = { LIMITE, MAXIMO, arrumar, prontas, achar, paraTexto, deTexto, juntar };
+module.exports = { LIMITE, MAXIMO, pareceChat, arrumar, prontas, achar, paraTexto, deTexto, juntar };

@@ -1102,7 +1102,7 @@ function htmlMenu() {
   if (!lista.length) return `${h}<div class="mn-dica">Guarde aqui os textos que você usa pra procurar no baú e na loja.</div><span class="botao clic" data-menu="buscas">Criar a primeira</span>`;
   h += lista.map((b) => `<div class="mn-item clic" data-busca="${esc(b.id)}" translate="no">${esc(b.nome)}</div>`).join('');
   if (pags > 1) h += `<span class="botao peq clic" data-menu="pagina">Mais buscas (${menuPag + 1} de ${pags})</span>`;
-  return `${h}<div class="mn-dica">O clique copia. No jogo, cole com Ctrl+F e Ctrl+V.</div>`;
+  return `${h}<div class="mn-dica">Com a loja ou o baú aberto, clique na busca.</div>`;
 }
 function fecharMenu(noOlho) { // noOlho: o mouse está em cima do olho, que continua pegando o clique
   clearTimeout(menuTimer);
@@ -1132,8 +1132,15 @@ function acaoMenu(cmd) {
   window.olho.botao(cmd);
 }
 window.olho.aoBuscas((l) => { buscas = l || []; if (menuEl) { desenharMenu(); medir(); } });
+const RECADO_BUSCA = {
+  ok: ['Busca colada na caixa de procurar.', 2600],
+  fora: ['Clique no jogo, abra a loja ou o baú e escolha a busca de novo.', 7000],
+  presa: ['Solte o Ctrl, o Alt e o Shift e clique de novo.', 6000],
+  chat: ['Esse texto começa como mensagem de chat, então não colei sozinho. Ele está copiado: confira antes de usar.', 9000],
+};
 window.olho.aoBuscaFeita((d) => {
-  toast(`<b translate="no">${esc(d.nome)}</b><br>${d.ok ? 'Copiada. Com a loja ou o baú aberto, aperte Ctrl+F e Ctrl+V.' : 'Não deu pra copiar. Clique na busca de novo.'}`, d.ok ? 'dica' : '', 7000);
+  const [txt, ms] = RECADO_BUSCA[d.r] || ['Não deu pra colar sozinho. O texto já está copiado: clique na caixa de procurar e aperte Ctrl+V.', 9000];
+  toast(`<b translate="no">${esc(d.nome)}</b><br>${esc(txt)}`, d.r === 'ok' ? 'dica' : '', ms);
 });
 
 // ---------- avisos ----------

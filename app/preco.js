@@ -352,7 +352,7 @@ function criar(opcoes = {}) {
             for (const l of j.lines || []) {
               const it = nomes[l.id];
               if (!it || typeof l.primaryValue !== 'number') continue;
-              const e = { id: l.id, nome: it.name, div: l.primaryValue, cat: tipo, rotulo, volume: l.volumePrimaryValue || 0, variacao: l.sparkline ? l.sparkline.totalChange : null };
+              const e = { id: l.id, nome: it.name, div: l.primaryValue, cat: tipo, rotulo, volume: +l.volumePrimaryValue || 0, variacao: l.sparkline ? +l.sparkline.totalChange || 0 : null };
               lista.push(e);
             }
             cats[tipo] = lista.sort((a, b) => b.div - a.div);
@@ -391,7 +391,7 @@ function criar(opcoes = {}) {
           const { j } = await json(`${NINJA}/economy/stash/current/item/overview?league=${L}&type=${tipo}`);
           for (const l of j.lines || []) {
             if (typeof l.primaryValue !== 'number') continue;
-            lista.push({ tipo, nome: l.name, base: l.baseType || '', div: l.primaryValue, corrompido: !!l.corrupted, n: l.listingCount || 0, variante: l.variant || '', variacao: l.sparkLine ? l.sparkLine.totalChange : null });
+            lista.push({ tipo, nome: l.name, base: l.baseType || '', div: l.primaryValue, corrompido: !!l.corrupted, n: +l.listingCount || 0, variante: l.variant || '', variacao: l.sparkLine ? +l.sparkLine.totalChange || 0 : null });
           }
         } catch (e) {
           log(`ninja ${tipo}: ${e.message}`); falhou++;
@@ -721,7 +721,7 @@ function criar(opcoes = {}) {
     }
     for (const k of ['dps', 'pdps', 'edps', 'ar', 'ev', 'es']) if (+e[k] > 0) n[k] = Math.round(+e[k]);
     return { txt: `${num(p.amount, 2)} ${MOEDA[p.currency] || p.currency}`, valor: p.amount, moeda: p.currency, div: paraDiv(p), em: em > 0 ? em : null,
-      nome: String(it.name || it.typeLine || '').slice(0, 60), base: String(it.baseType || '').slice(0, 60), nivel: it.ilvl || null, n, mods, iguais: iguais.size };
+      nome: String(it.name || it.typeLine || '').slice(0, 60), base: String(it.baseType || '').slice(0, 60), nivel: +it.ilvl || null, n, mods, iguais: iguais.size };
   }
   const buscarAnuncios = (ids, busca) => trade(`${TRADE}/fetch/${ids.join(',')}?query=${encodeURIComponent(busca)}&realm=poe2`, { method: 'GET' }, 'anuncios');
 
@@ -745,10 +745,10 @@ function criar(opcoes = {}) {
     }
     prep.lista = { id: res.id, ids: todosIds, lidos: ids.length };
     const precos = lista.map(({ valor, moeda: m, div, em, txt: t }) => ({ valor, moeda: m, div, em, txt: t }));
-    const e = estimar(anuncios, res.total || 0), est = e ? e.div : null;
+    const e = estimar(anuncios, +res.total || 0), est = e ? e.div : null;
     const faixaTxt = e && e.poucos && txt(e.min) !== txt(e.max) ? `${txt(e.min)} a ${txt(e.max)}` : null;
     return {
-      fonte: 'trade', total: res.total || 0, precos, anuncios: lista, restam: Math.max(0, todosIds.length - ids.length), estimativa: est, estimativaTxt: est != null ? txt(est) : null,
+      fonte: 'trade', total: +res.total || 0, precos, anuncios: lista, restam: Math.max(0, todosIds.length - ids.length), estimativa: est, estimativaTxt: est != null ? txt(est) : null,
       poucos: !!(e && e.poucos), faixaTxt, todos: !!todos,
       id: res.id, base: prep.base || prep.item.base, ref: prep.ref,
       // os filtros como foram usados, pro painel mostrar e deixar ajustar
