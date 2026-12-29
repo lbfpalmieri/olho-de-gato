@@ -2,15 +2,14 @@
 const G = window.GUIA || { atos: {}, nomes: {}, arvore: [] };
 const $ = (id) => document.getElementById(id);
 
-let est = { vistas: [], conquistas: [] };
+let est = { jogo: null }; // o jogo está aberto?
 let modo = { mover: false, recolhido: false };
-let fechados = new Set(); // os quadros que a pessoa fechou clicando no título (abas Mapas e Preços)
+let fechados = new Set(); // os quadros que a pessoa fechou clicando no título (aba Preços)
 let previa = null;
-let ultimaChave = '';
 let ehPrint = false;
-// progresso do personagem: feitos[id] = 'm' (você marcou), 'o' (o jogo mostrou), 0 (você desmarcou)
-let prog = { feitos: {}, atual: {} };
-let persoCarregado = undefined;
+// o seu lugar no guia, que é você quem diz: area = onde você está; vistas = por onde já passou; feitos[id] = 'm' (você
+// marcou), 'o' (lido da lista de missões), 0 (você desmarcou); endgame = já terminou a campanha; antes = pra desfazer
+let prog = { feitos: {}, atual: {}, area: null, vistas: [], endgame: false, antes: null };
 let faltouIds = null;   // tarefas que faltavam quando a lista "O que falta" abriu (o que você marcar fica riscado, pra poder desfazer)
 const avisados = new Set(); // atos anteriores que já ganharam o aviso "ficou faltando" nesta sessão
 // aba "Preços" (price check)
@@ -26,7 +25,6 @@ let precosLigado = true;
 // ajuste do filtro da busca no trade: { ref, origem, aberto, linhas: [{ ativo, min }], buscando, erro }
 let ajuste = null;
 let verMods = false;       // a lista dos mods do último item (tier e rolagem) aberta
-let diario = null;         // diário de mapas (mapas.js): null = desligado nos Ajustes
 let perigos = new Set();   // mods de waystone que você marcou como perigosos
 let versao = '';
 
@@ -48,21 +46,11 @@ const semSufixo = (id) => (id || '').replace(/(\d)[a-z]$/, '$1');
   }
 })();
 
-function acharArea(id, nome) {
-  if (!id && !nome) return null;
+function acharArea(id) {
+  if (!id) return null;
+  for (const [n, ato] of Object.entries(G.atos)) if (ato.areas[id]) return { ato: +n, id, a: ato.areas[id] };
   for (const [n, ato] of Object.entries(G.atos)) {
-    if (ato.areas[id]) return { ato: +n, id, a: ato.areas[id] };
-  }
-  for (const [n, ato] of Object.entries(G.atos)) {
-    for (const [k, a] of Object.entries(ato.areas)) {
-      if ((a.ids && a.ids.includes(id)) || (id && semSufixo(k) === semSufixo(id))) return { ato: +n, id: k, a };
-    }
-  }
-  if (nome) {
-    const n0 = nome.toLowerCase();
-    for (const [n, ato] of Object.entries(G.atos)) {
-      for (const [k, a] of Object.entries(ato.areas)) if ((a.nome || '').toLowerCase() === n0) return { ato: +n, id: k, a };
-    }
+    for (const [k, a] of Object.entries(ato.areas)) if ((a.ids && a.ids.includes(id)) || semSufixo(k) === semSufixo(id)) return { ato: +n, id: k, a };
   }
   return null;
 }
@@ -70,33 +58,27 @@ function acharArea(id, nome) {
 // área que muda de dica conforme o progresso (ex.: Corrupted Expanse depois dos 3 sonhos)
 function comVariante(a) {
   if (!a.variante) return a;
-  const v = new Set(est.vistas || []);
+  const v = new Set(prog.vistas);
   return a.variante.quando.every((id) => v.has(id)) ? { ...a, ...a.variante } : a;
 }
 
 function atoAtual() {
   let max = null;
-  for (const v of [...(est.vistas || []), est.area]) { const n = numAto(v); if (n && (!max || n > max)) max = n; }
+  for (const v of [...prog.vistas, prog.area]) { const n = numAto(v); if (n && (!max || n > max)) max = n; }
   return max;
 }
 
 function nomeDe(id) {
   const r = acharArea(id);
-  if (r) return r.a.nome;
-  const n = (G.nomes && G.nomes[id] && G.nomes[id].nome) || id;
-  return ehMapa(id) && n === id ? id.replace(/^Map/, '').replace(/_.*$/, '').replace(/([a-z])([A-Z])/g, '$1 $2') : n; // mapa sem nome no guia: MapVaalFoundry vira Vaal Foundry
+  return r ? r.a.nome : (G.nomes && G.nomes[id] && G.nomes[id].nome) || id;
 }
 
 // ---------- progresso: o que já foi feito ----------
 function vistoArea(ato, id) {
-  const v = est.vistas || [];
+  const v = prog.vistas;
   return v.includes(id) || ((ato.areas[id] || {}).ids || []).some((x) => v.includes(x));
 }
-function passouDoAto(atoN) {
-  const ato = G.atos[atoN] || {};
-  if ((est.vistas || []).some((v) => numAto(v) > atoN)) return true;
-  return [].concat(ato.fim || []).some((f) => (est.conquistas || []).some((c) => c.id === f));
-}
+const passouDoAto = (atoN) => prog.endgame || prog.vistas.some((v) => numAto(v) > atoN);
 
 function tarefasDoAto(atoN) {
   const ato = G.atos[atoN];
@@ -113,13 +95,10 @@ function tarefaPorId(id) {
   return null;
 }
 
-// feito sem você marcar: pelo log (área seguinte visitada, conquista) — a parte da tela vem do OCR e fica salva
+// feito sem você marcar: você já está numa área mais pra frente. O que vem da lista de missões (Ctrl+Shift+Q) fica salvo
 function feitoAuto(t, atoN) {
   const ato = G.atos[atoN];
   if (!ato) return false;
-  // a conquista vale se foi gravada numa área do ato: "G2_..." ou uma área sem número que o ato lista
-  // (ex.: a Trial of the Sekhemas grava FRAscend1 na sala Sanctum_1_Foyer_3, que está nos ids da G2_13)
-  if (t.conq && (est.conquistas || []).some((c) => c.id.startsWith(t.conq) && (numAto(c.area) || (acharArea(c.area) || {}).ato) === atoN)) return true;
   const a = ato.areas[t.area] || {};
   const apos = t.apos || a.apos;
   if (apos) return [].concat(apos).some((x) => vistoArea(ato, x)) || (t.q === 'main' && passouDoAto(atoN));
@@ -152,14 +131,11 @@ function pctAto(atoN) {
 
 function salvarProg() {
   if (ehPrint) return;
-  window.olho.salvarProgresso(est.perso || 'padrao', prog);
+  window.olho.salvarProgresso(prog);
 }
 async function carregarProg() {
-  const p = est.perso || 'padrao';
-  if (p === persoCarregado) return;
-  persoCarregado = p;
-  const d = (await window.olho.progresso(p)) || {};
-  prog = { feitos: d.feitos || {}, atual: {}, endgame: !!d.endgame };
+  const d = (await window.olho.progresso()) || {};
+  prog = { feitos: d.feitos || {}, atual: {}, area: acharArea(d.area) ? d.area : null, vistas: Array.isArray(d.vistas) ? d.vistas : [], endgame: !!d.endgame, antes: d.antes || null };
   // "passo atual" de cada missão: a chave antiga era só a missão ("main"); agora é "ato:missão"
   for (const [k, v] of Object.entries(d.atual || {})) {
     if (k.includes(':')) { prog.atual[k] = v; continue; }
@@ -167,6 +143,54 @@ async function carregarProg() {
     if (x) prog.atual[`${x.ato}:${k}`] = v;
   }
 }
+
+// ---------- onde você está: quem diz é você (o botão, a lista de áreas ou Ctrl+Shift+seta) ----------
+const lugarNaOrdem = (id) => { const r = acharArea(id); return r ? r.ato * 100 + G.atos[r.ato].ordem.indexOf(r.id) : -1; };
+// a área antes (-1) ou depois (1) desta, passando de um ato pro outro. Sem área nenhuma, a primeira do guia
+function vizinha(id, d) {
+  const ordem = listaDosAtos().flatMap((n) => G.atos[n].ordem || []), i = ordem.indexOf(id);
+  return i < 0 ? ordem[0] : ordem[i + d] || null;
+}
+let avisoDaArea = null;
+function irPara(id, { calado } = {}) {
+  const r = acharArea(id);
+  if (!r) return;
+  prog.area = r.id; prog.endgame = false;
+  if (!prog.vistas.includes(r.id)) prog.vistas = [...prog.vistas, r.id];
+  previa = null; vista = 'agora'; atoVisto = null; faltouIds = null;
+  salvarProg();
+  render(true);
+  if (avisoDaArea) avisoDaArea.remove(); // apertou a seta de novo: só o aviso da última área fica
+  avisoDaArea = !calado && modo.recolhido ? toast(avisoEntrada(r), 'dica so-pt', 11000) : null;
+  avisoAtoAnterior(r.ato);
+}
+// uma área pra frente ou pra trás. Pra trás na área mais avançada é correção (passou do ponto): ela deixa de contar como vista
+function andarUma(d) {
+  const alvo = vizinha(prog.area, d);
+  if (!alvo) return;
+  if (d < 0 && prog.vistas.every((v) => lugarNaOrdem(v) <= lugarNaOrdem(prog.area))) prog.vistas = prog.vistas.filter((v) => v !== prog.area);
+  irPara(alvo);
+}
+// escolheu a área na lista: pode ser um pulo grande, então tem volta
+let lugarAntes = null;
+function estouAqui(id) {
+  const tinha = prog.area; lugarAntes = { area: prog.area, vistas: prog.vistas, endgame: prog.endgame };
+  irPara(id, { calado: true });
+  if (tinha || lugarAntes.endgame) avisoDaArea = toast(`<b>Você está em ${esc(nomeDe(id))}</b><div class="acoes"><span class="botao peq clic" data-lugar="desfazer">Desfazer</span></div>`, 'dica so-pt', 7000);
+}
+function acaoLugar(q) {
+  if (q === 'aqui') { if (previa) estouAqui(previa); return; }
+  if (q === 'antes' || q === 'depois') { andarUma(q === 'antes' ? -1 : 1); return; }
+  if (q === 'desfazer') { if (lugarAntes) Object.assign(prog, lugarAntes); lugarAntes = null; if (avisoDaArea) { avisoDaArea.remove(); avisoDaArea = null; } }
+  else if (q === 'fim') prog.endgame = true;
+  else if (q === 'campanha') prog.endgame = false;
+  else if (q === 'novo') { const { antes: _a, ...agora } = prog; prog = { feitos: {}, atual: {}, area: null, vistas: [], endgame: false, antes: agora }; avisados.clear(); }
+  else if (q === 'volta') { if (prog.antes) prog = { ...prog.antes, antes: null }; }
+  previa = null; vista = 'agora'; atoVisto = null; faltouIds = null;
+  salvarProg();
+  render(true);
+}
+const semMarcas = () => !prog.area && !prog.endgame && !Object.keys(prog.feitos).length;
 
 function alternarTarefa(id) {
   const r = tarefaPorId(id);
@@ -210,7 +234,7 @@ function aoOcr(d) {
   if (ehPrint && !d) return;
   const linhas = (d && d.linhas) || [];
   const esc1080 = (d && d.escala) || 1; // altura da tela do jogo / 1080 (as distâncias abaixo são de 1080p)
-  const r = acharArea(est.area, est.nome);
+  const r = acharArea(prog.area);
   const titulos = [], ignorar = [];
   for (const [n, ato] of Object.entries(G.atos)) {
     for (const [q, m] of Object.entries(ato.missoes || {})) titulos.push([`${n}:${q}`, norm(m.nome)]);
@@ -243,7 +267,7 @@ function aoOcr(d) {
   if (!ehPrint) toast(`<b>Missões lidas</b><br>${abertas.size === 1 ? '1 missão na tela' : `${abertas.size} missões na tela`}: o guia foi atualizado.`, 'dica so-pt', 4000);
 
   const novas = [];
-  let mudou = false;
+  let mudou = false, chegou = null; // chegou = a área do passo da missão principal
   const marcar = (t, atoN) => {
     if (prog.feitos[t.id] === 0 || prog.feitos[t.id]) return; // respeita o que você marcou ou desmarcou
     if (!estaFeito(t, atoN)) novas.push(t);
@@ -281,9 +305,12 @@ function aoOcr(d) {
       alvo = cands.find((t) => t.area === (r && r.id)) || cands.find((t) => !estaFeito(t, atoN)) || cands[cands.length - 1];
     }
     if (prog.atual[k] !== alvo.id) { prog.atual[k] = alvo.id; mudou = true; }
+    if (q === 'main' && lugarNaOrdem(alvo.area) > lugarNaOrdem(chegou)) chegou = alvo.area;
     for (const t of tarefas) { if (t.q !== q) continue; if (t === alvo) break; marcar(t, atoN); }
   }
 
+  // o guia anda junto com a missão principal, e só pra frente: ela não diz se você voltou
+  if (chegou && !ehPrint && !prog.endgame && lugarNaOrdem(chegou) > Math.max(-1, ...[...prog.vistas, prog.area].map(lugarNaOrdem))) irPara(chegou, { calado: true });
   if (mudou) {
     salvarProg();
     render(false);
@@ -293,7 +320,6 @@ function aoOcr(d) {
       if (novas.some((t) => t.q === q && numAtoDaTarefa(t) === partes(k).atoN)) toast(`<b>Missão concluída ✓</b><br>${esc(m.nome)}${m.premio ? ` · <span class="premio">${esc(m.premio)}</span>` : ''}`, 'dica so-pt', 9000);
     }
   }
-  nomeDaAba();
 }
 
 // ---------- pedaços de tela ----------
@@ -361,7 +387,7 @@ const frases = (t) => t.split(/(?<=[.!?])\s+(?=[A-ZÀ-Ú+*])/).filter(Boolean);
 function resumoAto(atoN, aquiId) {
   const ato = G.atos[atoN];
   if (!ato) return '';
-  let h = '';
+  let h = '', areas = '';
   if (ato.permanentes && ato.permanentes.length) h += cartao('c-premio', '', 'Prêmios que ficam pra sempre', `<ul class="linhas">${ato.permanentes.map((r) => itemPermanente(r, atoN)).join('')}</ul>`);
   if (ato.dica) h += cartao('c-dica', '', 'Bom saber', lista(frases(ato.dica)));
   if (ato.ordem) {
@@ -371,9 +397,9 @@ function resumoAto(atoN, aquiId) {
       const pronto = visto && !falta && id !== aquiId, sub = [a.curto ? esc(a.curto) : '', visto && falta && id !== aquiId ? `<span class="sobra">falta ${falta}</span>` : ''].filter(Boolean).join(' · ');
       return `<li class="clic ${id === aquiId ? 'agora' : pronto ? 'feito' : ''}" data-area="${esc(id)}"><span class="n">${pronto ? ic('ok') : n + 1}</span><span class="txt">${esc(a.nome || id)}${sub ? `<small>${sub}</small>` : ''}</span>${ic('seta').replace('class="i"', 'class="i ir"')}</li>`;
     });
-    h += cartao('c-rota', '', 'Áreas, na ordem', `<ol class="rota">${itens.join('')}</ol>`);
+    areas = cartao('c-rota', '', 'Áreas, na ordem', `<ol class="rota">${itens.join('')}</ol>`);
   }
-  return h;
+  return prog.area || prog.endgame ? h + areas : areas + h; // ainda não escolheu a área: a lista vem primeiro
 }
 
 function cartaoFazer(a, atoN, titulo) {
@@ -488,23 +514,10 @@ function telaArea(a, atoN) {
   return h;
 }
 
-// o nível da área e o seu, com aviso quando a diferença tira experiência
+// o nível da área
 function chips() {
-  let h = '';
-  const id = previa || est.area || '';
-  const r = acharArea(id);
-  const cidade = /^Hideout|_town$|Town$/i.test(id) || (r && r.a.tipo === 'cidade');
-  const nA = cidade ? null : previa ? (r || {}).a?.nivel : est.nivelArea;
-  if (nA) h += `<span>Área nível <b>${nA}</b></span>`;
-  if (est.nivel) {
-    let cls = '', nota = '';
-    if (nA) {
-      const margem = 3 + Math.floor(est.nivel / 16), d = est.nivel - nA;
-      if (d < -margem) { cls = 'ruim'; nota = ', abaixo'; } else if (d > margem) { cls = 'medio'; nota = ', acima'; }
-    }
-    h += `<span class="${cls}">Você <b>${est.nivel}</b>${nota}</span>`;
-  }
-  $('chips').innerHTML = h;
+  const r = acharArea(previa || prog.area);
+  $('chips').innerHTML = r && r.a.nivel && r.a.tipo !== 'cidade' ? `<span>Área nível <b>${r.a.nivel}</b></span>` : '';
 }
 
 // ---------- a aba Atos: três vistas (Nesta área, O que falta, Ato inteiro) ----------
@@ -512,13 +525,10 @@ let vista = 'agora', atoVisto = null; // atoVisto = o ato escolhido nas vistas "
 const listaDosAtos = () => Object.keys(G.atos).map(Number).sort((a, b) => a - b);
 // a área de agora no guia, e o ato que vale quando a pessoa não escolheu nenhum
 function ondeEstou() {
-  const id = previa || est.area || '';
-  const fora = !id || est.semLog || (noEndgame() && !previa && foraDaCampanha(id));
-  const r = fora && !previa ? null : acharArea(id, previa ? null : est.nome);
-  const ns = listaDosAtos(), n = r ? r.ato : fora ? null : numAto(id) || atoAtual();
-  return { r, ato: ns.includes(n) ? n : (atosComFalta()[0] || {}).n || (ns.includes(atoAtual()) ? atoAtual() : ns[0]) };
+  const r = acharArea(previa || daArea()), ns = listaDosAtos();
+  return { r, ato: r ? r.ato : (atosComFalta()[0] || {}).n || (ns.includes(atoAtual()) ? atoAtual() : ns[0]) };
 }
-const daArea = () => (previa ? null : (acharArea(est.area, est.nome) || {}).id);
+const daArea = () => (noEndgame() ? null : prog.area);
 // quantas tarefas ficaram pra trás: no ato de agora, só as áreas que você já deixou; nos outros, tudo
 function pendentes(n) {
   if (n === atoAtual() && !noEndgame()) return contarTras(n, daArea());
@@ -543,24 +553,31 @@ function telaAtos() {
   if (v === 'agora') {
     const a = comVariante(r.a), ordem = (G.atos[r.ato] || {}).ordem || [], i = ordem.indexOf(r.id);
     const tag = previa ? `Ato ${r.ato} · você não está aqui` : `Ato ${r.ato}${a.tipo === 'cidade' ? ' · Cidade' : a.tipo === 'liga' ? ' · Batalha da liga' : i >= 0 ? ` · Área ${i + 1} de ${ordem.length}` : ''}`;
-    return { tag, nome: a.nome, sub: a.resumo || '', corpo: (previa ? '<div class="acoes"><span class="botao clic" data-vista="agora">Voltar para onde estou</span></div>' : '') + telaArea(a, r.ato) };
+    return { tag, nome: a.nome, sub: a.resumo || '', corpo: botoesDoLugar(r.id) + telaArea(a, r.ato) };
   }
   const atos = `<div class="seg atos">${listaDosAtos().map((x) => `<span class="clic${x === n ? ' on' : ''}${v === 'falta' && pendentes(x) ? ' tem' : ''}" data-ato="${x}">Ato ${x}</span>`).join('')}</div>`;
   if (v === 'falta') { const f = telaFaltou(n, aqui); return { nome: `O que falta no Ato ${n}`, sub: f.dizer, corpo: atos + f.corpo }; }
   const p = pctAto(n);
-  const cego = est.semLog ? '<div class="cartao c-aviso"><p>O Olho não está lendo o registro do jogo, então ele não sabe em que área você está. Marque as tarefas à mão ou ligue a leitura.</p><div class="acoes"><span class="botao bt clic" data-b="ajustes">Abrir os Ajustes</span></div></div>' : '';
-  return { nome: `Ato ${n}`, sub: p ? `${p.f} de ${p.n} tarefas feitas` : '', corpo: atos + cego + resumoAto(n, aqui) };
+  return { nome: `Ato ${n}`, sub: p ? `${p.f} de ${p.n} tarefas feitas` : '', corpo: atos + ondeVoce() + resumoAto(n, aqui) + botoesDoProgresso() };
+}
+// em cima do guia da área: a de antes e a próxima. Olhando outra área, o "Estou aqui"
+function botoesDoLugar(id) {
+  if (previa) return `<div class="acoes lugar"><span class="botao forte clic" data-lugar="aqui">Estou aqui</span><span class="botao clic" data-vista="${daArea() ? 'agora' : 'ato'}">${daArea() ? 'Voltar para onde estou' : 'Ver o ato inteiro'}</span></div>`;
+  const antes = vizinha(id, -1), depois = vizinha(id, 1);
+  return `<div class="acoes lugar">${antes ? `<span class="botao ico volta clic" data-lugar="antes" title="Voltar pra ${esc(nomeDe(antes))}">${ic('seta')}</span>` : ''}${depois ? `<span class="botao segue clic" data-lugar="depois"><span>Cheguei em <b>${esc(nomeDe(depois))}</b></span>${ic('seta')}</span>` : '<span class="botao segue clic" data-lugar="fim">Terminei a campanha</span>'}</div>`;
+}
+// ainda não disse onde está
+function ondeVoce() {
+  if (prog.area || noEndgame()) return '';
+  return cartao('c-onde', 'pino', 'Em que área você está?', `<p>Escolha o ato aí em cima e clique na sua área na lista. Depois é só avançar no botão, ou com <kbd>${esc(tc.proxima || 'Ctrl+Shift+→')}</kbd> sem abrir o painel.</p>`);
+}
+function botoesDoProgresso() {
+  if (semMarcas()) return prog.antes ? '<div class="acoes"><span class="botao clic" data-lugar="volta">Desfazer: voltar as marcas de antes</span></div>' : '';
+  return `<div class="acoes"><span class="botao clic" data-lugar="${prog.endgame ? 'campanha' : 'fim'}">${prog.endgame ? 'Voltar pra campanha' : 'Já terminei a campanha'}</span><span class="botao clic" data-lugar="novo">Personagem novo: começar do zero</span></div>`;
 }
 
-// O personagem já chegou no endgame? Entrou num mapa do Atlas (área "Map...") com ele: fica guardado no progresso
-// dele. No começo, o log não diz de quem é cada área: personagem de nível 60+ com mapa no log também conta.
-const ehMapa = (id) => /^Map/i.test(String(id || ''));
-function noEndgame() {
-  if (prog.endgame || (ehPrint && est.endgame)) return true;
-  const sim = ehMapa(est.area) || ((est.nivel || 0) >= 60 && (est.vistas || []).some(ehMapa));
-  if (sim && !ehPrint && persoCarregado) { prog.endgame = true; salvarProg(); }
-  return sim;
-}
+// terminou a campanha? É a pessoa que diz, no fim da aba "Ato inteiro"
+const noEndgame = () => prog.endgame;
 // o balãozinho do olho: some com o menu aberto, porque o Windows põe ele em cima do menu
 function dicaDoOlho() { $('bolha').title = menuEl ? '' : `${noEndgame() ? 'Endgame (Atlas) · c' : 'C'}lique pra abrir · arraste pra mover`; }
 // a gema (painel recolhido): na campanha, a % do ato no aro; no endgame, só a gema
@@ -593,49 +610,8 @@ window.olho.aoTeclas((d) => { tc = { ...tc, ...d }; render(false); });
 function rodape() {
   const r = $('rodape');
   const dica = modo.mover ? `Arraste pelo olho lá em cima. <kbd>${esc(tc.mover)}</kbd> trava aqui.`
-    : aba === 'precos' || aba === 'mapas' || vista === 'ato' ? '' : 'Clique na tarefa pra marcar';
+    : aba === 'precos' || vista === 'ato' ? '' : 'Clique na tarefa pra marcar';
   r.innerHTML = `<span>${dica}</span><span class="versao">Olho de Gato ${esc(versao)}</span>`;
-}
-
-// ---------- diário de mapas (endgame): o tempo, as mortes e o ritmo, pelo arquivo de log do jogo ----------
-function relogio(ms) {
-  const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), dois = (n) => String(n).padStart(2, '0');
-  return h ? `${h}:${dois(Math.floor(s / 60) % 60)}:${dois(s % 60)}` : `${Math.floor(s / 60)}:${dois(s % 60)}`;
-}
-// relógio que anda sozinho: tempo já contado + desde quando está correndo (0 = parado)
-const tempoDe = (base, desde) => relogio(+base + (+desde ? Date.now() - desde : 0));
-const andando = (base, desde) => `<span data-rel="${base},${desde}">${tempoDe(base, desde)}</span>`;
-const mortesTxt = (n) => `<span class="mortes">${n} ${n === 1 ? 'morte' : 'mortes'}</span>`;
-// mapa, esconderijo, cidade ou área que o guia não conhece: aí a aba Atos mostra o ato que a pessoa escolher
-function foraDaCampanha(id) {
-  if (ehMapa(id) || /^Hideout/i.test(id)) return true;
-  const r = acharArea(id, est.nome);
-  return !r || r.a.tipo === 'cidade';
-}
-function telaMapas(id) {
-  const d = diario || {}, a = d.atual, s = d.sessao, dentro = !!(a && a.desde && ehMapa(id));
-  const nome = dentro && a.nome ? a.nome : /^Hideout/i.test(id) ? 'Seu esconderijo' : est.nome || nomeDe(id);
-  let h = '';
-  if (!diario) h = cartao('c-mapa', 'info', 'O diário está desligado', '<p>Ele conta o tempo e as mortes de cada mapa lendo o registro do jogo, e essa leitura está desligada.</p><div class="acoes"><span class="botao forte bt clic" data-b="ajustes">Abrir os Ajustes</span></div>');
-  else if (!s) h = cartao('c-mapa', 'info', 'Entre num mapa', '<p>O tempo, as mortes e o seu ritmo aparecem aqui sozinhos.</p>');
-  else {
-    if (a) {
-      const lado = [dentro ? 'neste mapa' : `em <b>${esc(a.nome || 'mapa')}</b>`, a.mortes ? mortesTxt(a.mortes) : '', dentro ? (s.media ? `sua média: ${relogio(s.media)}` : '') : `fora há ${andando(0, a.fora)}`].filter(Boolean);
-      h += `<section class="cartao c-mapa"><div class="mp-agora"><div class="mp-tempo${dentro ? '' : ' parado'}">${andando(a.dentro, dentro ? a.desde : 0)}</div><div class="mp-lado">${lado.join('<br>')}</div></div></section>`;
-    }
-    const conta = (v, n) => `<div><b>${v}</b><span>${n}</span></div>`;
-    h += dobra('sessao', 'c-sessao', '', s.fim ? 'Última sessão' : 'Esta sessão',
-      `<div class="mp-contas">${conta(s.mapas, s.mapas === 1 ? 'mapa' : 'mapas')}${conta(s.media ? relogio(s.media) : '–', 'por mapa')}${conta(s.porHora ? numBR(s.porHora) : '–', 'por hora')}${conta(s.mortes ? `<span class="mortes">${s.mortes}</span>` : 0, s.mortes === 1 ? 'morte' : 'mortes')}</div>`,
-      `desde ${new Date(s.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`);
-    if (d.lista && d.lista.length) {
-      const maior = Math.max(...d.lista.map((m) => m.dentro));
-      const linhas = d.lista.slice(0, 8).map((m) => `<li class="${s.media && m.dentro <= s.media ? 'rapido' : ''}"><span class="nm">${esc(m.nome || 'mapa')} ${m.nivel ? `<i>${m.nivel}</i>` : ''}${m.mortes ? ` ${mortesTxt(m.mortes)}` : ''}</span><span class="br"><i style="transform:scaleX(${(m.dentro / maior).toFixed(3)})"></i></span><span class="tp">${relogio(m.dentro)}</span></li>`);
-      h += dobra('ultimos', 'c-ultimos', '', 'Últimos mapas', `<ol class="mp-lista">${linhas.join('')}</ol>`, s.espera ? `${relogio(s.espera)} entre um e outro` : '');
-    }
-  }
-  if (diario && (s || d.desfaz)) h += `<div class="acoes"><span class="botao clic" data-diario="${d.desfaz ? 'volta' : 'zerar'}">${d.desfaz ? 'Desfazer o recomeço' : 'Recomeçar a contagem'}</span></div>`;
-  if (!diario) return { nome: 'Diário de mapas', corpo: h };
-  return { tag: dentro ? 'No mapa' : a ? 'Entre um mapa e outro' : 'Endgame', nome, sub: '', corpo: h };
 }
 
 // ---------- desenha o painel ----------
@@ -652,18 +628,14 @@ function render(animar) {
     aviso.classList.remove('escondido');
   } else aviso.classList.add('escondido');
 
-  const semJogo = !est.log && !est.semLog, atos = aba !== 'precos' && aba !== 'mapas';
+  const atos = aba !== 'precos';
   document.body.classList.toggle('aba-precos', aba === 'precos');
-  document.body.classList.toggle('guia-atos', atos && !semJogo); // o guia é sempre em português (idioma.js)
+  document.body.classList.toggle('guia-atos', atos); // o guia é sempre em português (idioma.js)
   for (const el of document.querySelectorAll('[data-aba]')) el.classList.toggle('on', el.dataset.aba === aba);
 
   $('vistas').innerHTML = ''; $('trilha').innerHTML = ''; $('chips').innerHTML = '';
   let t;
-  if (aba === 'precos') t = { corpo: telaPrecos() };
-  else if (semJogo) {
-    t = { nome: 'Abra o PoE2', sub: 'Assim que o jogo abrir eu acho a pasta dele sozinho.',
-      corpo: cartao('c-alerta', 'info', 'O jogo já está aberto?', '<p>Mostre onde está o arquivo <b>Client.txt</b>. Ele fica na pasta do jogo, dentro de <b>logs</b>.</p><div class="acoes"><span class="botao forte clic" data-log="1">Mostrar o arquivo</span></div>') };
-  } else if (aba === 'mapas') { t = telaMapas(est.area || ''); chips(); } else { t = telaAtos(); if (vista === 'agora') chips(); }
+  if (!atos) t = { corpo: telaPrecos() }; else { t = telaAtos(); if (vista === 'agora') chips(); }
   const n = atoAtual(); bolha(n && G.atos[n] ? pctAto(n) : null);
 
   $('ato-tag').textContent = t.tag || '';
@@ -701,7 +673,6 @@ function textoEspera(ate) {
 // a contagem regressiva do "esperando o trade" anda sozinha, sem redesenhar o painel
 setInterval(() => {
   for (const el of document.querySelectorAll('.buscando[data-ate]')) el.textContent = textoEspera(+el.dataset.ate);
-  if (!modo.recolhido) for (const el of document.querySelectorAll('[data-rel]')) { const [b, d] = el.dataset.rel.split(','); if (+d) el.textContent = tempoDe(b, d); }
 }, 1000);
 // ---------- a ficha do item: DPS da arma e a comparação com o que você usa (contas no ficha.js) ----------
 let equipados = {}; // por tipo de item (classe): os números do que você marcou com "uso este"
@@ -1102,8 +1073,8 @@ function aoTela(d) {
 }
 
 // ---------- o menu do olho (26/12): clicou no olho, abre um menu pequeno do lado dele, e o olho não sai do lugar ----------
-// Em cima, o que abre o painel e o último item; embaixo, as buscas salvas (um clique = a busca vai pra caixa de procurar do
-// baú ou da loja). Fecha sozinho: ao escolher, ao clicar no olho de novo, ou quando o mouse sai de perto.
+// Em cima, o que abre o painel e o último item; embaixo, as buscas salvas (um clique = o texto fica
+// copiado, e a pessoa cola no jogo). Fecha sozinho: ao escolher, ao clicar no olho de novo, ou quando o mouse sai de perto.
 let buscas = [], menuEl = null, menuTimer = null, menuPag = 0;
 const BUSCAS_POR_PAG = 7;
 let porPag = BUSCAS_POR_PAG;
@@ -1122,7 +1093,7 @@ function desenharMenu() {
 function htmlMenu() {
   const pags = Math.max(1, Math.ceil(buscas.length / porPag)); menuPag %= pags;
   const lista = buscas.slice(menuPag * porPag, (menuPag + 1) * porPag);
-  let h = `<div class="mn-abas">${[['abrir:atos', 'Atos'], ['abrir:mapas', 'Mapas'], ['abrir:precos', 'Preços'], ['ajustes', 'Ajustes']].map(([k, n]) => `<span class="botao clic" data-menu="${k}">${n}</span>`).join('')}</div>`;
+  let h = `<div class="mn-abas">${[['abrir:atos', 'Atos'], ['abrir:precos', 'Preços'], ['ajustes', 'Ajustes']].map(([k, n]) => `<span class="botao clic" data-menu="${k}">${n}</span>`).join('')}</div>`;
   if (precoAtual && precoAtual.estado !== 'buscando') {
     const cor = COR_RARIDADE[(precoAtual.item || {}).raridade] || 'normal';
     h += `<div class="mn-item mn-ultimo clic r-${cor}" data-menu="abrir:precos"><span>${esc(nomeItem(precoAtual))}</span><b>${esc(valorCurto(precoAtual))}</b></div>`;
@@ -1131,7 +1102,7 @@ function htmlMenu() {
   if (!lista.length) return `${h}<div class="mn-dica">Guarde aqui os textos que você usa pra procurar no baú e na loja.</div><span class="botao clic" data-menu="buscas">Criar a primeira</span>`;
   h += lista.map((b) => `<div class="mn-item clic" data-busca="${esc(b.id)}" translate="no">${esc(b.nome)}</div>`).join('');
   if (pags > 1) h += `<span class="botao peq clic" data-menu="pagina">Mais buscas (${menuPag + 1} de ${pags})</span>`;
-  return `${h}<div class="mn-dica">Com a loja ou o baú aberto, clique na busca.</div>`;
+  return `${h}<div class="mn-dica">O clique copia. No jogo, cole com Ctrl+F e Ctrl+V.</div>`;
 }
 function fecharMenu(noOlho) { // noOlho: o mouse está em cima do olho, que continua pegando o clique
   clearTimeout(menuTimer);
@@ -1152,7 +1123,6 @@ function abrirMenu() {
   menuEl.addEventListener('mouseleave', () => fecharMenuEm(2500));
   $('toasts').classList.add('com-menu'); // os outros avisos esperam o menu fechar
   $('toasts').prepend(menuEl); desenharMenu(); dicaDoOlho();
-  window.olho.botao('menu');
   fecharMenuEm(12000);
   medir();
 }
@@ -1161,15 +1131,9 @@ function acaoMenu(cmd) {
   fecharMenu();
   window.olho.botao(cmd);
 }
-const RECADO_BUSCA = {
-  ok: ['Busca colada na caixa de procurar.', 2600],
-  fora: ['Clique no jogo, abra a loja ou o baú e escolha a busca de novo.', 7000],
-  presa: ['Solte o Ctrl, o Alt e o Shift e clique de novo.', 6000],
-};
 window.olho.aoBuscas((l) => { buscas = l || []; if (menuEl) { desenharMenu(); medir(); } });
 window.olho.aoBuscaFeita((d) => {
-  const [txt, ms] = RECADO_BUSCA[d.r] || ['Não deu pra colar sozinho. O texto já está copiado: clique na caixa de procurar e aperte Ctrl+V.', 9000];
-  toast(`<b translate="no">${esc(d.nome)}</b><br>${esc(txt)}`, d.r === 'ok' ? 'dica' : '', ms);
+  toast(`<b translate="no">${esc(d.nome)}</b><br>${d.ok ? 'Copiada. Com a loja ou o baú aberto, aperte Ctrl+F e Ctrl+V.' : 'Não deu pra copiar. Clique na busca de novo.'}`, d.ok ? 'dica' : '', 7000);
 });
 
 // ---------- avisos ----------
@@ -1189,9 +1153,10 @@ function toast(html, cls, ms) {
   $('toasts').appendChild(t);
   medir();
   setTimeout(() => { t.classList.add('saindo'); setTimeout(() => { t.remove(); medir(); }, 220); }, ms || 9000);
+  return t;
 }
 
-// aviso ao entrar numa área: o que tem pra fazer aqui, em uma olhada
+// o aviso da área, quando você anda com o painel fechado: o que tem pra fazer aqui, em uma olhada
 function avisoEntrada(r) {
   const a = comVariante(r.a);
   const ato = G.atos[r.ato] || {};
@@ -1322,10 +1287,9 @@ document.addEventListener('mouseup', (e) => {
   if (mn) { acaoMenu(mn.dataset.menu); return; }
   if (perto(e, '[data-uso]')) { marcarUso(); return; }
   if (perto(e, '[data-rola]')) { rolar(); return; }
-  if (perto(e, '[data-log]')) { window.olho.botao('log'); return; }
+  const lg = perto(e, '[data-lugar]');
+  if (lg) { acaoLugar(lg.dataset.lugar); return; }
   if (perto(e, '[data-mods]')) { verMods = !verMods; render(false); return; }
-  const di = perto(e, '[data-diario]');
-  if (di) { window.olho.botao(`diario-${di.dataset.diario}`); return; }
   const pg = perto(e, '[data-perigo]');
   if (pg) { const k = pg.dataset.perigo, sim = !perigos.has(k); if (sim) perigos.add(k); else perigos.delete(k); window.olho.marcarPerigo(k, sim); render(false); return; }
   const ab = perto(e, '[data-aba]');
@@ -1355,7 +1319,11 @@ document.addEventListener('mouseup', (e) => {
   const at = perto(e, '[data-ato]');
   if (at) { abrirVista(vista === 'falta' ? 'falta' : 'ato', +at.dataset.ato); return; }
   const ar = perto(e, '[data-area]');
-  if (ar) { const id = ar.dataset.area; previa = id === daArea() ? null : id; vista = 'agora'; atoVisto = null; render(true); return; }
+  if (ar) { // a primeira escolha vale na hora; depois, clicar numa área só mostra o guia dela, com o "Estou aqui"
+    const id = ar.dataset.area;
+    if (!prog.area && !noEndgame()) { estouAqui(id); return; }
+    previa = id === daArea() ? null : id; vista = 'agora'; atoVisto = null; render(true); return;
+  }
   const fx = perto(e, '[data-faltou]'); // no aviso "ficou tarefa pra trás": abre o painel na lista
   if (fx) { const t = fx.closest('.toast'); if (t) t.remove(); if (modo.recolhido || aba !== 'atos') window.olho.botao('abrir:atos'); abrirVista('falta', +fx.dataset.faltou); return; }
   const ex = perto(e, '[data-explica]');
@@ -1365,43 +1333,21 @@ document.addEventListener('mouseup', (e) => {
 });
 
 // ---------- eventos ----------
-async function aplicar(d) {
-  const antesArea = est.area;
-  const antesNivel = est.nivel;
-  est = { ...est, ...d };
-  if (ehPrint && d.prog) prog = { feitos: d.prog.feitos || {}, atual: d.prog.atual || {} };
-  else if (d.perso !== undefined) await carregarProg();
-  if (d.tipo === 'area' && d.area !== antesArea) {
-    previa = null;
-    vista = 'agora'; atoVisto = null; faltouIds = null;
-    if (ehPrint && est.faltou) { vista = 'falta'; atoVisto = est.faltou; faltouIds = idsFaltando(atoVisto); }
-    const r = acharArea(est.area, est.nome);
-    const chave = est.area;
-    render(true);
-    if (r && r.a.tipo !== 'liga' && chave !== ultimaChave && !ehPrint && modo.recolhido && !noEndgame()) toast(avisoEntrada(r), 'dica so-pt', 11000);
-    avisoAtoAnterior(r ? r.ato : atoAtual());
-    ultimaChave = chave;
-    return;
+function aplicar(d) {
+  est.jogo = d.jogo === undefined ? est.jogo : d.jogo;
+  if (ehPrint && d.vistas) { // a foto de teste (--estado): o lugar vem do arquivo
+    prog = { ...prog, feitos: (d.prog || {}).feitos || {}, atual: (d.prog || {}).atual || {}, area: d.area || null, vistas: d.vistas, endgame: !!d.endgame };
+    if (d.faltou) { vista = 'falta'; atoVisto = d.faltou; faltouIds = idsFaltando(atoVisto); }
   }
-  // subir de nível não dá aviso: dica de árvore depende da build de cada um
-  if (d.tipo === 'nome' || d.tipo === 'conquista' || d.tipo === 'perso') { render(false); return; }
   render(d.tipo === 'area');
 }
 
+// Ctrl+Shift+seta: anda uma área. No endgame, ou olhando outra área, só passa as páginas do guia
 function navegar(d) {
-  const base = previa || est.area;
-  const r = acharArea(base);
-  let atoN = r ? r.ato : atoAtual();
-  if (!G.atos[atoN]) atoN = +Object.keys(G.atos)[0];
-  const ato = G.atos[atoN];
-  if (!ato || !ato.ordem) return;
-  const i = r ? ato.ordem.indexOf(r.id) : -1;
-  const n = i + d;
-  let alvo;
-  if (n >= ato.ordem.length) alvo = G.atos[atoN + 1] ? G.atos[atoN + 1].ordem[0] : ato.ordem[ato.ordem.length - 1];
-  else if (n < 0) alvo = G.atos[atoN - 1] ? G.atos[atoN - 1].ordem[G.atos[atoN - 1].ordem.length - 1] : ato.ordem[0];
-  else alvo = ato.ordem[n];
-  previa = alvo === est.area ? null : alvo;
+  if (!previa && !noEndgame()) { andarUma(d); return; }
+  const alvo = vizinha(previa || prog.area, d);
+  if (!alvo) return;
+  previa = alvo === daArea() ? null : alvo;
   vista = 'agora'; atoVisto = null;
   render(true);
 }
@@ -1438,7 +1384,6 @@ window.olho.aoInventario((d) => {
   invAtual = d;
   if (aba === 'precos') render(false);
 });
-window.olho.aoDiario((d) => { diario = d || null; if (aba === 'mapas' && !modo.recolhido) render(false); });
 window.olho.aoPerigos((l) => { perigos = new Set(l || []); if (aba === 'precos' && !modo.recolhido) render(false); });
 window.idioma.aoMudar(() => { desenharMenu(); render(false); }); // número e nome mudam junto com o idioma
 window.olho.aoPrecosLigado((v) => { precosLigado = v; if (aba === 'precos') render(false); });
@@ -1453,20 +1398,19 @@ window.olho.inicio().then(async (s) => {
   categorias = s.categorias || [];
   precosLigado = s.precos !== false;
   buscas = s.buscas || []; equipados = s.equipados || {};
-  diario = s.diario || null; perigos = new Set(s.perigos || []); versao = s.versao || '';
+  perigos = new Set(s.perigos || []); versao = s.versao || '';
   aplicarVista(s.vista);
   if (aba === 'precos' || ehPrint) carregarTabela();
   document.body.classList.toggle('print', ehPrint);
   modo = { mover: !!s.mover, recolhido: !!s.recolhido };
   fechados = new Set(s.fechados || []);
-  est = { ...est, ...s };
+  est.jogo = s.jogo;
   await carregarProg();
   render(true);
   if (!ehPrint) {
     if (s.primeira) {
       toast('<b>Bem-vindo ao Olho de Gato</b><br>1. Deixe o PoE2 em <b>Windowed Fullscreen</b> (Options › Graphics › Display Mode).<br>2. Passe o mouse num item e aperte <b>Ctrl+C</b> pra ver o preço.<br>3. Clique no <b>olho</b> pra abrir o painel. As opções ficam nos <b>Ajustes</b>.', '', 40000);
     }
-    const r = acharArea(est.area, est.nome);
-    avisoAtoAnterior(r ? r.ato : atoAtual());
+    avisoAtoAnterior(atoAtual());
   }
 });

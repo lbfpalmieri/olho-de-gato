@@ -1,7 +1,7 @@
 /* Olho de gato: dados gerais. Os atos ficam em ato1.js a ato6.js. */
 window.GUIA = {
   versao: 'PoE2 1.0 (Conquerors of Wraeclast), dados de 16/12/2026',
-  /* nomes das áreas dos Atos 1 a 4, tirados do Client.txt */
+  /* nomes das áreas dos Atos 1 a 4 */
   nomes: {
    "G1_1": {
     "nome": "The Riverbank",

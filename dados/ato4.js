@@ -2,7 +2,7 @@
    missões, chefes, resistências e o texto de cada passo), poe2wiki (G4_8a/G4_8b), Output Lag (segredos e prêmios
    permanentes do Ato 4, 1.0), Overgear (walkthrough 1.0, 14/12), Odealo (walkthrough, 03/12), pathofexile.gg
    (walkthrough 1.0, 11/12), ConquestCapped (Ato 4, 1.0), RaidDex, Maxroll, poe2ref, Game8, Fextralife, wikily e
-   orbwise. Níveis das áreas: os do log do jogo (o nível das ilhas sobe na ordem em que você faz). O layout muda a
+   orbwise. Níveis das áreas: anotados jogando (o nível das ilhas sobe na ordem em que você faz). O layout muda a
    cada vez: direção é tendência. Formato das tarefas: veja o topo de ato5.js. Extras usados aqui:
    - as ilhas não seguem ordem: cada ilha de chefe tem a própria missão (Land of the Kin, Whakapanu Island...),
      e a história (main) só tem tarefas na cidade e no trecho final (Arastas em diante);
@@ -11,7 +11,6 @@
      (G4_8a, G4_11_1a), mostra a mesma ficha mas não marca nada. */
 window.GUIA.atos[4] = {
   dica: 'Resistência **−30%** no Ato 4 (fogo, frio e raio): pra ficar em 75% precisa somar **105%**. O ato é de ilhas: o **Makoru** leva de barco e o **nível sobe na ordem em que você faz**. Precisa de **3 peças da arma**; a quarta ilha de chefe prende o **Matiki**. O ato dá **4 pontos de arma, +5% de mana, +10% de raio, 3 tatuagens**, Lesson e frascos, quase tudo fora da história. Hartlin, Great White, Diamora e Prisoner resistem **60% a gelo**: se o seu dano é de gelo, leve outro junto.',
-  fim: 'FRAct4Complete',
   // nomes das missões como aparecem no painel do jogo (o OCR procura por eles)
   missoes: {
     main: { nome: 'The Search' },

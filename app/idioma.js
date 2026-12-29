@@ -12,28 +12,17 @@
   // Maiúscula e minúscula não contam pra achar a frase.
   const FRASES = {
     // ---- o topo, o menu do olho e os títulos ----
-    'Atos': 'Acts', 'Mapas': 'Maps', 'Preços': 'Prices', 'Ajustes': 'Settings', 'Abrindo…': 'Opening…',
+    'Atos': 'Acts', 'Preços': 'Prices', 'Ajustes': 'Settings', 'Abrindo…': 'Opening…',
     'Arraste pelo olho lá em cima.': 'Drag it by the eye up there.', 'Arraste pra mover': 'Drag to move', 'Recolher no olho': 'Collapse into the eye',
     'Clique pra abrir · arraste pra mover': 'Click to open · drag to move', 'Endgame (Atlas) · clique pra abrir · arraste pra mover': 'Endgame (Atlas) · click to open · drag to move',
     'Abrir': 'Open', 'Fechar': 'Close', 'Olho de Gato': 'Olho de Gato',
     'O PoE2 está fechado: eu me escondo em instantes e volto sozinho quando o jogo abrir.': 'PoE2 is closed: I hide in a moment and come back when the game opens.',
-    'Abra o PoE2': 'Open PoE2', 'Assim que o jogo abrir eu acho a pasta dele sozinho.': 'As soon as the game opens I find its folder by myself.',
     'olho': 'eye',
-    'Escolha': 'Pick', 'Escolher o Client.txt do jogo…': 'Choose the game’s Client.txt…',
-    'Ele fica na pasta do jogo, dentro de': 'It is in the game folder, inside',
-    'Buscas salvas': 'Saved searches', 'editar': 'edit', 'mais buscas ({n} de {n}) ›': 'more searches ({1} of {2}) ›', 'com a loja ou o baú aberto, clique na busca': 'with the shop or stash open, click a search',
-    'busca colada na caixa de procurar': 'search pasted into the search box', 'Clique no jogo, abra a loja ou o baú e escolha a busca de novo.': 'Click the game, open the shop or stash and pick the search again.',
-    'Solte o Ctrl, o Alt e o Shift e clique de novo.': 'Release Ctrl, Alt and Shift and click again.',
-    'Não deu pra colar sozinho. O texto já está copiado: clique na caixa de procurar e aperte Ctrl+V.': 'Could not paste it for you. The text is already copied: click the search box and press Ctrl+V.',
+    'Escolha': 'Pick',
+    'Buscas salvas': 'Saved searches', 'editar': 'edit', 'mais buscas ({n} de {n}) ›': 'more searches ({1} of {2}) ›',
     'Bem-vindo ao Olho de Gato': 'Welcome to Olho de Gato', '1. Deixe o PoE2 em': '1. Set PoE2 to', '(Options › Graphics › Display Mode).': '(Options › Graphics › Display Mode).',
     '2. Passe o mouse num item e aperte': '2. Hover an item and press', 'pra ver o preço.': 'to see its price.', '3.': '3.', 'Arraste': 'Drag',
 
-    // ---- Mapas ----
-    'Seu esconderijo': ['Your hideout', 'Seu hideout'], 'DIÁRIO DE MAPAS': 'Map log',
-    'neste mapa': 'in this map', 'em': 'in', 'mapa': 'map', 'sua média: {x}': 'your average: {1}', 'fora há {x}': 'out for {1}', 'fora há': 'out for',
-    'ÚLTIMA SESSÃO': 'Last session', 'ESTA SESSÃO': 'This session', 'por mapa': 'per map', 'por hora': 'per hour', 'morte': 'death', 'mortes': 'deaths', '{n} morte': '{1} death', '{n} mortes': '{1} deaths',
-    'desde {x}': 'since {1}', 'ÚLTIMOS MAPAS': 'Last maps', '{n} entre um e outro': '{1} between maps', 'desfazer o recomeço': 'undo the restart', 'recomeçar a contagem': 'restart the count',
-    'No mapa': 'In a map', 'Entre um mapa e outro': 'Between maps', 'Pelo arquivo de log do jogo': 'From the game’s log file', 'Você:': 'You:',
     'trava aqui.': 'locks it here.', 'em cima do item, no jogo': 'over the item, in game',
 
     // ---- Preços: o item ----
@@ -109,7 +98,7 @@
 
     // ---- a bandeja (perto do relógio) e os títulos das janelas ----
     'Olho de Gato (PoE2)': 'Olho de Gato (PoE2)', 'Olho de Gato: esperando o PoE2 abrir': 'Olho de Gato: waiting for PoE2 to open', 'Olho de Gato: teclas de atalho': 'Olho de Gato: hotkeys', 'Olho de Gato: ajustes': 'Olho de Gato: settings', 'Olho de Gato: buscas salvas': 'Olho de Gato: saved searches',
-    'Olho de Gato: termos de uso': 'Olho de Gato: terms of use', 'Olho de Gato: versão nova': 'Olho de Gato: new version', 'Olho de Gato: o que mudou': 'Olho de Gato: what changed', 'Olho de Gato: preços na tela': 'Olho de Gato: prices on screen', 'Onde está o Client.txt do Path of Exile 2? (pasta do jogo > logs)': 'Where is Path of Exile 2’s Client.txt? (game folder > logs)',
+    'Olho de Gato: termos de uso': 'Olho de Gato: terms of use', 'Olho de Gato: versão nova': 'Olho de Gato: new version', 'Olho de Gato: o que mudou': 'Olho de Gato: what changed', 'Olho de Gato: preços na tela': 'Olho de Gato: prices on screen',
     'Reabrir na versão nova ({x})': 'Reopen on the new version ({1})', 'Atualizar agora ({x})': 'Update now ({1})', 'Baixar a versão nova ({x})…': 'Download the new version ({1})…', 'Baixar pela página…': 'Download from the page…', 'Fechar o Olho de Gato': 'Close Olho de Gato', 'Ver os termos de uso': 'See the terms of use',
     'Esconder ({x})': 'Hide ({1})', 'Mostrar ({x})': 'Show ({1})', 'Travar no lugar ({x})': 'Lock in place ({1})', 'Mover a janela ({x})': 'Move the window ({1})', 'Abrir o painel ({x})': 'Open the panel ({1})', 'Recolher no olho ({x})': 'Collapse into the eye ({1})',
     'Price check (Ctrl+C em cima do item)': ['Price check (Ctrl+C over the item)', null, 'Preço do item (Ctrl+C em cima dele)'], 'Mostrar a aba': 'Show the tab',
@@ -120,7 +109,7 @@
     // ---- Ajustes ----
     'Tela': 'Screen', 'Tamanho': 'Size', 'Fundo do painel': 'Panel background', 'transparente': 'transparent', 'sólido': 'solid', 'Menos movimento': 'Less motion', 'corta as animações': 'turns the animations off',
     'Híbrido': 'Mixed', 'explicações em português, coisas do jogo em inglês': 'explanations in Portuguese, game terms in English', 'tudo em português, com os nomes do jogo em português': 'everything in Portuguese, with the Portuguese game names', 'tudo em inglês, menos o guia dos Atos': 'everything in English, except the Acts guide',
-    'Preço com Ctrl+C': 'Price with Ctrl+C', 'do item embaixo do mouse': 'for the item under the mouse', 'Moeda': 'Currency', 'Liga': 'League', 'Diário de mapas': 'Map log', 'Mods perigosos': 'Dangerous mods',
+    'Preço dos itens': 'Item prices', 'Desligado, ele não busca nada no site de trade.': 'When off, it fetches nothing from the trade site.', 'o preço está desligado: ligue nos Ajustes': 'prices are off: turn them on in Settings', 'do item embaixo do mouse': 'for the item under the mouse', 'Moeda': 'Currency', 'Liga': 'League', 'Mods perigosos': 'Dangerous mods',
     'Trocar': 'Change', 'Trocar as teclas': 'Change the hotkeys', 'Pronto': 'Done',
     'no canto dele': 'in its corner',
     'Limpar': 'Clear', 'Limpar mesmo?': 'Really clear?',
@@ -152,29 +141,27 @@
     ', suspensão, perda de conta ou de item, nem por qualquer outra punição no jogo.': ', suspensions, loss of an account or item, or any other in-game penalty.', 'A GGG não aprova nenhum programa de terceiros': 'GGG does not approve any third-party program',
     'Ele foi feito para seguir a regra dela, mas quem decide sobre a sua conta é a GGG, e a regra pode mudar. Ninguém pode prometer risco zero.': 'It was made to follow their rule, but GGG decides about your account, and the rule can change. Nobody can promise zero risk.',
     'Ver na íntegra': 'Read the rule', 'Ver na íntegra abre a regra oficial da GGG, em inglês, no ponto certo.': 'Read the rule opens GGG’s official page, right at that rule.', 'Ver a regra da GGG': 'Read GGG’s rule',
-    'O que ele lê': 'What it reads', 'A tela, uma vez a cada tecla que você aperta. O item que você copia com Ctrl+C. E o registro do jogo (Client.txt), pra seguir os Atos e contar os Mapas. Ele não manda nada sobre você pra quem fez.': 'The screen, once per key you press. The item you copy with Ctrl+C. And the game log (Client.txt), to follow the Acts and count your Maps. It sends nothing about you to the author.',
-    'A busca salva aperta tecla por você': 'A saved search presses keys for you', 'Um clique seu cola o texto na caixa de procurar do jogo, uma vez. A GGG não disse se isso pode. Na dúvida, não use as buscas salvas.': 'One click pastes the text into the game’s search box, once. GGG has not said whether this is allowed. If in doubt, do not use saved searches.',
+    'O que ele lê': 'What it reads', 'A tela, uma vez a cada tecla que você aperta, e o item que você copia com Ctrl+C. Ele não lê nenhum arquivo nem a memória do jogo, não aperta tecla e não manda nada sobre você pra quem fez.': 'The screen, once per key you press, and the item you copy with Ctrl+C. It reads no game file or game memory, presses no keys and sends nothing about you to the author.',
+    'O preço de item raro usa o site de trade': 'Rare item prices use the trade site', 'A GGG não tem um endereço oficial pra isso no PoE 2, e a regra dela não libera os do site. O Olho usa esses, sem login e no limite do site. Na dúvida, desligue o preço nos Ajustes.': 'GGG has no official address for this in PoE 2, and its rule does not allow the site’s own. The Eye uses those, with no login and within the site’s limits. If in doubt, turn prices off in Settings.',
     'Não é oficial, é grátis e não tem garantia': 'Unofficial, free and with no warranty', 'É feito por fã, sem ligação com a Grinding Gear Games. Preço e dica podem errar: confira antes de comprar ou vender.': 'It is fan-made, not affiliated with Grinding Gear Games. Prices and tips can be wrong: check before you buy or sell.',
     'Li e aceito': 'I have read and accept', 'Ler os termos completos': 'Read the full terms', 'Não aceito: fechar': 'I do not accept: close',
 
     // ---- as melhorias da versão nova, passo a passo ----
     'Novidades da {x} · {n} de {n}': 'What’s new in {1} · {2} of {3}', 'Próximo': 'Next', 'Voltar': 'Back', 'Pular as melhorias': 'Skip', 'Entendi': 'Got it', 'Ver o que mudou': 'See what’s new',
-    'O painel abre no centro': 'The panel opens in the centre', 'Clique no olho e leia sem forçar a vista. Prefere do lado? Escolha nos Ajustes.': 'Click the eye and read with ease. Want it on the side? Pick it in Settings.',
-    'Os Atos, fáceis de ler': 'Acts, easy to read', 'O que fazer nesta área, o que falta e o ato inteiro.': 'What to do here, what is left and the whole act. The guide is in Portuguese only.',
-    'O preço do item com Ctrl+C': 'Ctrl+C for the item’s price', 'Quer saber mais? Clique em Mods e lista.': 'Want more? Click Mods & list.',
-    'A lista do trade, sem sair do jogo': 'The trade list, without leaving the game', 'Os mais baratos primeiro. Clique num deles pra ver os mods.': 'Cheapest first. Click one to see its mods.',
-    'Quantos mapas por hora?': 'How many maps per hour?', 'A aba Mapas conta o tempo, as mortes e o seu ritmo.': 'The Maps tab tracks time, deaths and your pace.',
-    'Esse mod te mata?': 'Does this mod kill you?', 'Marque uma vez. A próxima waystone com ele avisa na hora.': ['Tick it once. The next waystone with it warns you right away.', null, 'Marque uma vez. A próxima pedra-guia com ele avisa na hora.'],
-    'Do seu jeito': 'Your way', 'O lado, o tamanho, o idioma e o que o Olho pode ler.': 'Side, size, language and what the Eye may read.',
+    'Você diz em que área está': 'You say which area you are in', 'Chegou na próxima? Clique no botão, ou aperte Ctrl+Shift+→ sem abrir o painel.': 'Reached the next one? Click the button, or press Ctrl+Shift+→ without opening the panel. The guide is in Portuguese only.',
+    'Primeira vez? Escolha a sua área': 'First time? Pick your area', 'Escolha o ato e clique na área em que você está. As suas marcas continuam.': 'Pick the act and click the area you are in. Your ticks are kept.',
+    'A busca salva agora só copia': 'Saved searches now only copy', 'Clique nela e cole no jogo: Ctrl+F e Ctrl+V.': 'Click one and paste it in the game: Ctrl+F and Ctrl+V.',
+    'O preço com a imagem da moeda': 'Prices with the currency picture', 'E o que você ganha e perde se trocar o seu item por esse.': 'And what you gain and lose if you swap your item for this one.',
+    'Menos coisa lida, mais simples': 'Reads less, simpler', 'Ele não lê mais nenhum arquivo do jogo. Por isso a aba Mapas saiu.': 'It no longer reads any game file. That is why the Maps tab is gone.',
 
     // ---- o visual de dezembro (painel no centro, menu, Ajustes em três abas) ----
     'Mais': 'More', 'Topo': 'Top', 'Nesta área': 'This area', 'O que falta': 'What’s left', 'Ato inteiro': 'Whole act',
     'Guarde aqui os textos que você usa pra procurar no baú e na loja.': 'Keep here the texts you use to search your stash and vendors.', 'Criar a primeira': 'Create the first one',
-    'Com a loja ou o baú aberto, clique na busca.': 'With the shop or stash open, click a search.', 'Mais buscas ({n} de {n})': 'More searches ({1} of {2})', 'Busca colada na caixa de procurar.': 'Search pasted into the search box.',
-    'O jogo já está aberto?': 'Is the game already open?', 'Mostre onde está o arquivo': 'Show where the file is:', 'Mostrar o arquivo': 'Pick the file', '. Ele fica na pasta do jogo, dentro de': '. It is in the game folder, inside', 'Clique na tarefa pra marcar': 'Click a task to tick it',
+    'O clique copia. No jogo, cole com Ctrl+F e Ctrl+V.': 'A click copies it. In game, paste with Ctrl+F and Ctrl+V.', 'Mais buscas ({n} de {n})': 'More searches ({1} of {2})',
+    'Copiada. Com a loja ou o baú aberto, aperte Ctrl+F e Ctrl+V.': 'Copied. With the shop or stash open, press Ctrl+F and Ctrl+V.', 'Não deu pra copiar. Clique na busca de novo.': 'Could not copy it. Click the search again.',
+    'Clique na tarefa pra marcar': 'Click a task to tick it',
     '3. Clique no': '3. Click the', 'pra abrir o painel. As opções ficam nos': 'to open the panel. The options are in',
-    'O diário está desligado': 'The map log is off', 'Ele conta o tempo e as mortes de cada mapa lendo o registro do jogo, e essa leitura está desligada.': 'It tracks the time and deaths of each map by reading the game log, and that reading is off.',
-    'Área nível': 'Area level', 'Você': 'You', ', acima': ', above', ', abaixo': ', below', 'Entre num mapa': 'Enter a map', 'O tempo, as mortes e o seu ritmo aparecem aqui sozinhos.': 'Time, deaths and your pace show up here by themselves.',
+    'Área nível': 'Area level',
     'Veja o preço sem sair do jogo': 'See prices without leaving the game', 'Preço de um item': 'Price of one item', 'Com o mouse em cima dele.': 'With the mouse over it.', 'Preço de tudo na tela': 'Price of everything on screen',
     'Com o inventário, a Expedição ou o Ritual aberto.': ['With the inventory, Expedition or Ritual open.', 'Com o inventário, a Expedition ou o Ritual aberto.'],
     'O preço está ao lado de cada linha. Rolou a lista? Aperte {x} de novo.': 'The price is next to each line. Scrolled the list? Press {1} again.', 'Ritual: o preço está em cima de cada recompensa. Mudou a janela? Aperte {x} de novo.': 'Ritual: the price is over each reward. Window changed? Press {1} again.',
@@ -186,15 +173,15 @@
     'Nenhum à venda. Abaixe a % ou desmarque um mod.': 'None listed. Lower the % or untick a mod.', 'Marque pelo menos um mod.': 'Tick at least one mod.',
     'O painel abre': 'The panel opens', 'Onde o painel abre': 'Where the panel opens', 'Na esquerda': 'On the left', 'No centro': 'In the centre', 'Na direita': 'On the right', 'Esquerda': 'Left', 'Centro': 'Centre', 'Direita': 'Right',
     'Jogo': 'Game', 'Explicações em português, coisas do jogo em inglês.': 'Explanations in Portuguese, game terms in English.', 'Tudo em português, com os nomes do jogo em português.': 'Everything in Portuguese, with the Portuguese game names.', 'Tudo em inglês, menos o guia dos Atos.': 'Everything in English, except the Acts guide.',
-    'Tamanho da letra e do painel': 'Text and panel size', 'Corta as animações.': 'Turns the animations off.', 'Com o mouse em cima do item, no jogo.': 'With the mouse over the item, in game.', 'Moeda do preço': 'Price currency',
-    'Os textos que você usa pra procurar no baú e na loja.': 'The texts you use to search your stash and vendors.', 'Ler o registro do jogo': 'Read the game log',
-    'O jogo escreve num arquivo (Client.txt) a área em que você entra, as mortes e o seu nível. O Olho lê isso pra acompanhar os Atos e contar os Mapas. Ele só lê: não muda nada no jogo e nada disso sai do seu computador.': 'The game writes the area you enter, your deaths and your level to a file (Client.txt). The Eye reads it to follow the Acts and track your Maps. It only reads: it changes nothing in the game and none of it leaves your computer.',
-    'Pasta do registro': 'Log folder', 'Não achei. Aponte o Client.txt, na pasta logs do jogo.': 'Not found. Point to Client.txt, in the game’s logs folder.', '{n} marcado por você.': '{1} flagged by you.', '{n} marcados por você.': '{1} flagged by you.',
+    'Tamanho da letra e do painel': 'Text and panel size', 'Corta as animações.': 'Turns the animations off.', 'Moeda do preço': 'Price currency',
+    'Os textos que você usa pra procurar no baú e na loja.': 'The texts you use to search your stash and vendors.',
+    'O que o Olho lê': 'What the Eye reads', 'A tela, uma vez por tecla que você aperta, e o item que você copia com Ctrl+C. Nenhum arquivo do jogo, e ele não aperta tecla nem clica por você.': 'The screen, once per key you press, and the item you copy with Ctrl+C. No game files, and it presses no keys and makes no clicks for you.',
+    '{n} marcado por você.': '{1} flagged by you.', '{n} marcados por você.': '{1} flagged by you.',
     'Nenhum ainda. Marque no preço da waystone (Ctrl+C nela).': ['None yet. Tick them on a waystone’s price (Ctrl+C on it).', null, 'Nenhum ainda. Marque no preço da pedra-guia (Ctrl+C nela).'],
     'Lugar do olho': 'Where the eye sits', 'Você arrastou ele pra outro lugar.': 'You dragged it somewhere else.', 'No canto dele.': 'In its corner.', 'Voltar pro canto': 'Back to the corner', 'Tudo grava na hora.': 'Everything saves right away.',
     'Do item embaixo do mouse.': 'For the item under the mouse.', 'Inventário, Expedição e Ritual.': ['Inventory, Expedition and Ritual.', 'Inventário, Expedition e Ritual.'], 'Marca o guia pela tela de missões.': 'Ticks the guide from the quest screen.', 'O Olho de Gato inteiro.': 'The whole Olho de Gato.',
-    'Solta e trava de novo.': 'Unlocks and locks again.', 'O painel do Olho.': 'The Eye’s panel.', 'No guia dos Atos.': 'In the Acts guide.',
-    'Os textos que você digita na caixa de procurar do baú e da loja. No jogo, clique no olho e escolha a busca.': 'The texts you type in the stash and vendor search box. In game, click the eye and pick the search.', 'Clique em Nova busca e cole o texto, ou monte um no poe2.re.': 'Click New search and paste the text, or build one on poe2.re.',
+    'Solta e trava de novo.': 'Unlocks and locks again.', 'O painel do Olho.': 'The Eye’s panel.', 'Volta uma área no guia.': 'Goes back one area in the guide.', 'Cheguei na próxima do guia.': 'I reached the next one in the guide.',
+    'Os textos que você digita na caixa de procurar do baú e da loja. No jogo, clique no olho e na busca: ela fica copiada. Cole com Ctrl+F e Ctrl+V.': 'The texts you type in the stash and vendor search box. In game, click the eye and the search: it is copied. Paste with Ctrl+F and Ctrl+V.', 'Clique em Nova busca e cole o texto, ou monte um no poe2.re.': 'Click New search and paste the text, or build one on poe2.re.',
   };
 
   const MODOS = ['misto', 'pt', 'en'];

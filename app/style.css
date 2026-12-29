@@ -160,23 +160,13 @@ body.print { background: radial-gradient(circle at 70% 25%, #3a3226 0%, #1a1611 
 .mover .rodape { color: var(--magico); }
 .acoes { display: flex; flex-wrap: wrap; gap: 8px; }
 
-/* ---------- diário de mapas ---------- */
-.mp-agora { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.mp-tempo { font: 700 38px/1.1 var(--titulo); letter-spacing: -.02em; color: var(--mel-claro); }
-.mp-tempo.parado { color: var(--texto-3); }
-.mp-lado { text-align: right; font-size: 14px; color: var(--texto-2); }
-.mp-contas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-.mp-contas > div { padding: 9px 10px 10px; background: rgb(0 0 0 / .26); border-radius: var(--raio); }
-.mp-contas b { display: block; font: 600 20px/1.2 var(--titulo); }
-.mp-contas span { font-size: 13px; color: var(--texto-2); }
-.mortes, .mp-contas b .mortes { font: inherit; color: var(--perigo); }
-.mp-lista > li { display: grid; grid-template-columns: minmax(0, 1fr) 110px 50px; align-items: center; gap: 12px; padding: 5px 0; }
-.mp-lista .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mp-lista .nm i { font-style: normal; font-size: 13.5px; color: var(--texto-3); }
-.mp-lista .br { height: 6px; border-radius: 3px; background: var(--noite); overflow: hidden; }
-.mp-lista .br i { display: block; height: 100%; border-radius: 3px; background: #a56632; transform-origin: left; }
-.mp-lista .rapido .br i { background: var(--oliva); }
-.mp-lista .tp { text-align: right; font-weight: 700; }
+/* onde você está: a área de antes (só a setinha) e "Cheguei em ..." */
+.acoes.lugar { flex-wrap: nowrap; }
+.lugar .volta .i { transform: rotate(90deg); }
+.lugar .segue { flex: 1; min-width: 0; justify-content: space-between; color: var(--mel-claro); background: var(--brasa-fundo); border-color: var(--brasa-borda); }
+.lugar .segue:hover { color: var(--luz); border-color: var(--mel); }
+.lugar .segue > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lugar .segue .i { flex: none; transform: rotate(-90deg); }
 
 /* ---------- price check: o último item ---------- */
 .r-unico { --rc: var(--unico); }
@@ -385,7 +375,7 @@ body.recolhido.aviso-esq .toast:not(.saindo) { animation-name: ladoInEsq; }
 .toasts.com-menu .toast:not(.menu) { display: none; }
 .toast.menu { --cor: var(--aro); width: 312px; padding: 12px; animation-duration: .16s; }
 body.recolhido.aviso-esq .toast.menu { align-self: flex-end; }
-.mn-abas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.mn-abas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .mn-abas .botao { padding: 0; font-size: 13.5px; }
 .mn-tit { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 30px; margin: 12px 0 6px; font: 600 14.5px/1.3 var(--titulo); }
 .mn-item { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 7px 12px; cursor: pointer; overflow-wrap: anywhere; font-weight: 700; font-size: 14px; line-height: 1.25; background: var(--ferro-claro); border: 1px solid #4b4144; border-radius: var(--raio); transition: transform var(--rapido) var(--suave), border-color var(--rapido), background-color var(--rapido); }

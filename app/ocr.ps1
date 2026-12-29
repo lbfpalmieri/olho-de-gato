@@ -27,11 +27,8 @@ using System.Text;
 public static class OlhoJanela {
   [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
-  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
   [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c);
-  [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint acesso, bool herda, uint pid);
-  [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
-  [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageName(IntPtr h, uint f, StringBuilder s, ref uint n);
   // pixels de verdade, mesmo com a tela do Windows em 125% ou 150%
   public static bool Pixels() { try { return SetThreadDpiAwarenessContext(new IntPtr(-4)) != IntPtr.Zero; } catch { return false; } }
   // o PoE2 está na frente? (a janela "Path of Exile 2"; site ou vídeo com esse nome no título não conta)
@@ -40,16 +37,9 @@ public static class OlhoJanela {
     var sb = new StringBuilder(256); GetWindowText(h, sb, 256);
     string t = sb.ToString().Trim();
     if (t == "Path of Exile 2") return true;
-    if (!t.StartsWith("Path of Exile")) return false;
-    uint pid; GetWindowThreadProcessId(h, out pid);
-    IntPtr p = OpenProcess(0x1000, false, pid); // a permissão mínima: só o caminho do programa
-    if (p == IntPtr.Zero) return false;
-    try {
-      var s = new StringBuilder(1024); uint n = 1024;
-      if (!QueryFullProcessImageName(p, 0, s, ref n)) return false;
-      string e = s.ToString();
-      return System.IO.Path.GetFileName(e).StartsWith("PathOfExile", StringComparison.OrdinalIgnoreCase) && e.IndexOf("Path of Exile 2", StringComparison.OrdinalIgnoreCase) >= 0;
-    } finally { CloseHandle(p); }
+    if (!t.StartsWith("Path of Exile 2")) return false;
+    var c = new StringBuilder(64); GetClassName(h, c, 64); // sem abrir o processo do jogo
+    return c.ToString() == "POEWindowClass";
   }
 }
 '@

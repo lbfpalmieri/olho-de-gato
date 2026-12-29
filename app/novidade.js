@@ -2,16 +2,14 @@
 // fotografa o programa nos três idiomas e anota onde fica o destaque) e suba o NOVIDADE no main.js.
 // Pouco texto de propósito: um título e uma frase. Quem explica é a imagem.
 const PASSOS = [
-  { id: 'centro', titulo: 'O painel abre no centro', frase: 'Clique no olho e leia sem forçar a vista. Prefere do lado? Escolha nos Ajustes.' },
-  { id: 'atos', titulo: 'Os Atos, fáceis de ler', frase: 'O que fazer nesta área, o que falta e o ato inteiro.' },
-  { id: 'preco', titulo: 'O preço do item com Ctrl+C', frase: 'Quer saber mais? Clique em Mods e lista.' },
-  { id: 'lista', titulo: 'A lista do trade, sem sair do jogo', frase: 'Os mais baratos primeiro. Clique num deles pra ver os mods.' },
-  { id: 'mapas', titulo: 'Quantos mapas por hora?', frase: 'A aba Mapas conta o tempo, as mortes e o seu ritmo.' },
-  { id: 'waystone', titulo: 'Esse mod te mata?', frase: 'Marque uma vez. A próxima waystone com ele avisa na hora.' },
-  { id: 'ajustes', titulo: 'Do seu jeito', frase: 'O lado, o tamanho, o idioma e o que o Olho pode ler.' },
+  { id: 'lugar', titulo: 'Você diz em que área está', frase: 'Chegou na próxima? Clique no botão, ou aperte Ctrl+Shift+→ sem abrir o painel.' },
+  { id: 'lista', titulo: 'Primeira vez? Escolha a sua área', frase: 'Escolha o ato e clique na área em que você está. As suas marcas continuam.' },
+  { id: 'busca', titulo: 'A busca salva agora só copia', frase: 'Clique nela e cole no jogo: Ctrl+F e Ctrl+V.' },
+  { id: 'preco', titulo: 'O preço com a imagem da moeda', frase: 'E o que você ganha e perde se trocar o seu item por esse.' },
+  { id: 'regra', titulo: 'Menos coisa lida, mais simples', frase: 'Ele não lê mais nenhum arquivo do jogo. Por isso a aba Mapas saiu.' },
 ];
 const $ = (id) => document.getElementById(id);
-const VERSAO = '1.5.0', ZOOM = 1.13;
+const VERSAO = '1.6.0', ZOOM = 1.13;
 let passo = 0, vez = 0;
 $('trilho').innerHTML = PASSOS.map(() => '<i></i>').join('');
 

@@ -1,12 +1,12 @@
-// Olho de gato: overlay de campanha do Path of Exile 2.
-// Lê o Client.txt (o log que o próprio jogo grava) para saber em que área você está, e o painel de
-// missões que aparece na tela (OCR do Windows, como um print) para saber o que você já fez.
+// Olho de gato: overlay do Path of Exile 2.
+// Guia dos Atos: a pessoa diz em que área está (um clique ou Ctrl+Shift+seta). Com Ctrl+Shift+Q ele lê UMA vez o painel de
+// missões que aparece na tela (OCR do Windows, como um print) e marca o que já foi feito.
 // Price check: você aperta Ctrl+C em cima de um item (o próprio jogo copia o texto do item) e ele mostra o preço,
 // pelo poe.ninja ou pelo site de trade oficial (app/preco.js).
-// Buscas salvas: quando VOCÊ clica numa delas no olho, ele cola o texto na caixa de procurar do jogo (Ctrl+F, Ctrl+V e Enter,
-// uma vez por clique; app/teclar.ps1). É a única hora em que ele aperta tecla.
-// Não lê memória do jogo, não clica em nada no jogo e não faz nada disso sozinho.
-const { app, BrowserWindow, globalShortcut, Tray, Menu, ipcMain, screen, nativeImage, dialog, clipboard, shell, net, session } = require('electron');
+// Buscas salvas: o clique numa delas só COPIA o texto. Quem cola no jogo é a pessoa.
+// O que ele nunca faz (Buzi, 29/12): não lê o Client.txt nem outro arquivo do jogo, não lê memória, não abre o processo do
+// jogo, não aperta tecla, não clica e não faz nada sozinho. teste\regra-teste.js confere.
+const { app, BrowserWindow, globalShortcut, Tray, Menu, ipcMain, screen, nativeImage, clipboard, shell, net, session } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { execFile, spawn } = require('child_process');
@@ -17,7 +17,6 @@ const atualizador = require('./atualizador.js');
 const vidasMod = require('./vidas.js');
 const buscasMod = require('./buscas.js');
 const fichas = require('./ficha.js');
-const mapasMod = require('./mapas.js');
 const idioma = require('./idioma.js');
 const os = require('os');
 
@@ -26,14 +25,14 @@ const ICONE = path.join(RAIZ, 'icone', 'olho.png');
 const lugares = require('./lugar');
 const LARGURA = lugares.LARGURA;
 const PAGINA = 'https://github.com/lbfpalmieri/olho-de-gato/releases/latest';
-const TERMOS = 2; // versão dos termos de uso (TERMOS.md). Mudou o texto pra valer? Some 1: todo mundo vê e aceita de novo
+const TERMOS = 3; // versão dos termos de uso (TERMOS.md). Mudou o texto pra valer? Some 1: todo mundo vê e aceita de novo
 const TERMOS_EM = 'https://github.com/lbfpalmieri/olho-de-gato/blob/main/TERMOS.md';
 // as regras da GGG que os termos citam: a página oficial, já aberta no trecho (o navegador marca a frase; o que não souber marcar abre na seção)
 const POLITICA = 'https://www.pathofexile.com/developer/docs#policy';
 const REGRAS = {
   geral: POLITICA,
   leitura: `${POLITICA}:~:text=Apps%20that%20use%20information%20sourced%20from%20the%20screen`,
-  macro: `${POLITICA}:~:text=Automation%20of%20key%2Dstrokes`,
+  site: 'https://www.pathofexile.com/developer/docs#:~:text=Requests%20for%20access%20to%20any%20other%20internal',
 };
 const GERADOR = 'https://poe2.re/waystone'; // site da comunidade que monta o texto da busca
 const VERSOES = 'https://api.github.com/repos/lbfpalmieri/olho-de-gato/releases/latest';
@@ -82,6 +81,9 @@ try { cfg = JSON.parse(fs.readFileSync(CFG, 'utf8')) || {}; } catch { cfg = {}; 
 if (cfg.compacto && !cfg.fechados) cfg.fechados = ['tabela', 'hist', 'ultimos'];
 delete cfg.compacto;
 if (cfg.teclas && cfg.teclas.compacto) { cfg.teclas.painel = cfg.teclas.painel || cfg.teclas.compacto; delete cfg.teclas.compacto; }
+// até a 1.5 havia a aba Mapas e a leitura do registro do jogo: saíram, e o que elas guardavam sai junto
+for (const k of ['logPath', 'logAuto', 'lerLog', 'diarioDe', 'diarioAntes']) delete cfg[k];
+if (cfg.aba === 'mapas') cfg.aba = 'precos';
 // o idioma do programa: 'misto' (explicação em português, jogo em inglês), 'pt' ou 'en'
 idioma.definir(idioma.MODOS.includes(cfg.idioma) ? cfg.idioma : 'misto');
 const T = idioma.t;
@@ -102,11 +104,7 @@ function iniciar() {
   let mover = false;
   let visivel = true;
   let jogoAberto = null;
-  let LOG = null;
-  let pos = 0;
-  let resto = '';
-  // perso = código do personagem (o nome nunca sai daqui nem vai pra tela); conquistas = "Achivement stored" do log
-  const estado = { area: null, nivelArea: null, nome: null, nivel: null, jogo: null, log: null, vistas: [], perso: null, conquistas: [] };
+  const estado = { jogo: null };
 
   // ---------- a tela, em pixels de verdade ----------
   // O leitor de tela e o jogo contam em pixels do monitor. As janelas do Electron contam em pixels "lógicos" (com o
@@ -150,169 +148,30 @@ function iniciar() {
   // tamanho do painel (menu): 1 = normal
   const tamanho = () => (MODO_PRINT ? 1 : Math.max(0.7, Math.min(2, +cfg.tamanho || 1)));
 
-  // ---------- progresso salvo (o que você marcou ou o jogo mostrou que foi feito), por personagem ----------
+  // ---------- progresso salvo: onde você está no guia e o que já foi feito ----------
+  // Até a 1.5 havia um progresso por personagem, e quem dizia o personagem era o registro do jogo. Agora é um só, o
+  // "guia": na primeira vez vale o do último personagem que entrou no arquivo. Os outros ficam no arquivo, sem uso.
   let progresso = {};
-  try { progresso = JSON.parse(fs.readFileSync(AMB.OLHO_PROG || PROG, 'utf8')); } catch { progresso = {}; }
+  try { progresso = JSON.parse(fs.readFileSync(AMB.OLHO_PROG || PROG, 'utf8')) || {}; } catch { progresso = {}; }
+  if (!progresso.guia) { const ks = Object.keys(progresso), k = ks.filter((x) => x !== 'padrao').pop() || ks[0]; progresso.guia = (k && progresso[k]) || {}; }
   let salvarTimer = null;
   function salvarProgresso() {
     if (MODO_PRINT) return;
     clearTimeout(salvarTimer);
     salvarTimer = setTimeout(() => { try { fs.writeFileSync(AMB.OLHO_PROG || PROG, JSON.stringify(progresso, null, 1)); } catch {} }, 600);
   }
-  const codigo = (s) => { let h = 5381; for (const c of s) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0; return 'p' + h.toString(36); };
-
-  // ---------- achar o Client.txt ----------
-  let logDoJogo = null; // pelo caminho do programa do jogo (app\clip.ps1): acha em qualquer pasta
-  function candidatos() {
-    const c = [];
-    const steam = ['C:\\Program Files (x86)\\Steam', 'C:\\Program Files\\Steam'];
-    for (const r of steam) {
-      c.push(path.join(r, 'steamapps', 'common', 'Path of Exile 2', 'logs', 'Client.txt'));
-      try {
-        const v = fs.readFileSync(path.join(r, 'steamapps', 'libraryfolders.vdf'), 'utf8');
-        for (const m of v.matchAll(/"path"\s+"([^"]+)"/g)) {
-          c.push(path.join(m[1].replace(/\\\\/g, '\\'), 'steamapps', 'common', 'Path of Exile 2', 'logs', 'Client.txt'));
-        }
-      } catch {}
-    }
-    for (const d of 'CDEFGHIJ') {
-      c.push(`${d}:\\Program Files (x86)\\Grinding Gear Games\\Path of Exile 2\\logs\\Client.txt`);
-      c.push(`${d}:\\Program Files\\Grinding Gear Games\\Path of Exile 2\\logs\\Client.txt`);
-      c.push(`${d}:\\SteamLibrary\\steamapps\\common\\Path of Exile 2\\logs\\Client.txt`);
-      c.push(`${d}:\\Games\\Path of Exile 2\\logs\\Client.txt`);
-    }
-    return c;
-  }
-  function acharLog() {
-    if (AMB.OLHO_LOG) return AMB.OLHO_LOG;
-    if (cfg.logPath && fs.existsSync(cfg.logPath)) return cfg.logPath;
-    for (const c of [logDoJogo, cfg.logAuto]) if (c && fs.existsSync(c)) return c;
-    let melhor = null, t = 0;
-    for (const c of candidatos()) {
-      try { const s = fs.statSync(c); if (s.mtimeMs > t) { t = s.mtimeMs; melhor = c; } } catch {}
-    }
-    return melhor;
-  }
-
-  // ---------- ler o log ----------
-  const reGen = /Generating level (\d+) area "([^"]+)"/;
-  const reCena = /\[SCENE\] Set Source \[([^\]]+)\]/;
-  const reNivel = /\) (?:is now level|chegou ao nível) (\d+)/; // jogo em inglês ou em português
-  const rePerso = /\] : (\S+) \(([^)]+)\) (?:is now level|chegou ao nível) \d+/;
-  const reConq = /Achivement stored: (\w+)/;
-
-  // o diário de mapas sai das mesmas linhas do log
-  const diario = mapasMod.criar();
-  let diarioMudou = false;
-  const diarioAgora = () => (!leLog() ? null : { ...(diario.resumo() || {}), tem: !!diario.resumo(), desfaz: diario.desfaz() });
-  function mandarDiario() { diarioMudou = false; if (win && !win.isDestroyed()) win.webContents.send('diario', diarioAgora()); }
-  function recomecarDiario(volta) {
-    if (volta) { if (!diario.desfazer()) return; if (cfg.diarioAntes) cfg.diarioDe = cfg.diarioAntes; else delete cfg.diarioDe; } else { cfg.diarioAntes = cfg.diarioDe || 0; cfg.diarioDe = Date.now(); diario.recomecar(cfg.diarioDe); }
-    salvarCfg(); mandarDiario();
-  }
-
-  function processar(l, silencioso) {
-    if (diario.linha(l)) diarioMudou = true;
-    let c = reConq.exec(l);
-    if (c) {
-      if (!estado.conquistas.some((x) => x.id === c[1])) {
-        estado.conquistas.push({ id: c[1], area: estado.area });
-        if (!silencioso) enviar('conquista');
-      }
-      return;
-    }
-    let m = reGen.exec(l);
-    if (m) {
-      estado.area = m[2];
-      estado.nivelArea = +m[1];
-      estado.nome = null;
-      if (!estado.vistas.includes(m[2])) estado.vistas.push(m[2]);
-      if (!silencioso) { pararTudo(); enviar('area'); } // trocou de área: a janela dos preços já fechou
-      return;
-    }
-    m = reCena.exec(l);
-    if (m) {
-      const n = m[1];
-      if (n === '(null)' || /^(Act|Ato) \d+$/i.test(n) || /^(Interlude|Interlúdio)/i.test(n)) return;
-      if (!estado.nome) { estado.nome = n; if (!silencioso) enviar('nome'); }
-      return;
-    }
-    m = reNivel.exec(l);
-    if (m && l.includes('[INFO')) {
-      const antes = estado.nivel;
-      estado.nivel = +m[1];
-      const p = rePerso.exec(l);
-      const perso = p ? codigo(`${p[1]}|${p[2]}`) : estado.perso;
-      if (perso !== estado.perso) { estado.perso = perso; if (!silencioso) enviar('perso'); }
-      if (!silencioso && antes !== estado.nivel) enviar('nivel');
-    }
-  }
-
-  // O arquivo de texto que o jogo escreve sozinho (Client.txt): o programa só LÊ, pra saber a área e os mapas. As regras da
-  // GGG deixam ("Third-Party Policy", lida em 28/12), desde que a pessoa saiba: está escrito nos Ajustes, com botão pra
-  // desligar. Desligado, o arquivo não é nem aberto.
-  const leLog = () => cfg.lerLog !== false;
-  function lerInicio() {
-    LOG = leLog() ? acharLog() : null;
-    estado.log = LOG;
-    estado.vistas = [];
-    estado.conquistas = [];
-    diario.zerar();
-    pos = 0; resto = '';
-    if (!LOG) return;
-    try {
-      const st = fs.statSync(LOG);
-      const ini = Math.max(0, st.size - 6 * 1024 * 1024);
-      const buf = Buffer.alloc(st.size - ini);
-      const fd = fs.openSync(LOG, 'r');
-      fs.readSync(fd, buf, 0, buf.length, ini);
-      fs.closeSync(fd);
-      pos = st.size;
-      for (const l of buf.toString('utf8').split(/\r?\n/)) processar(l, true);
-      if (cfg.diarioDe) diario.desde(+cfg.diarioDe);
-      if (jogoAberto === false) diario.parar(st.mtimeMs); // jogo fechado: o relógio parou quando o log parou
-    } catch {}
-    mandarDiario();
-  }
-
-  let procurouLog = 0;
-  function lerNovo() {
-    if (!leLog()) return;
-    if (!LOG) {
-      if (Date.now() - procurouLog < 10000) return; // procurar em todos os discos a cada leitura pesaria
-      procurouLog = Date.now();
-      lerInicio(); if (LOG) enviar('area');
-      return;
-    }
-    let st;
-    try { st = fs.statSync(LOG); } catch { return; }
-    if (st.size < pos) { pos = 0; resto = ''; }
-    if (st.size === pos) return;
-    try {
-      const len = Math.min(st.size - pos, 8 * 1024 * 1024);
-      const buf = Buffer.alloc(len);
-      const fd = fs.openSync(LOG, 'r');
-      fs.readSync(fd, buf, 0, len, pos);
-      fs.closeSync(fd);
-      pos += len;
-      const ls = (resto + buf.toString('utf8')).split(/\r?\n/);
-      resto = ls.pop();
-      for (const l of ls) processar(l, false);
-    } catch {}
-    if (diarioMudou) mandarDiario();
-  }
-
+  // o único caminho pra internet dos preços. Com o preço desligado nos Ajustes, nada vai pro site de trade: nem a busca,
+  // nem a lista de ligas, nem os desenhos das moedas (é o que os termos prometem)
+  const pelaRede = async (u, o) => {
+    if (cfg.precos === false && /^https:\/\/([a-z0-9-]+\.)*(pathofexile|poecdn)\.com\//i.test(String(u))) throw new Error('preço desligado');
+    return net.fetch(u, o);
+  };
   // ---------- jogo aberto? ----------
   function checarJogo() {
     // só o jogo: pedir a lista de todos os programas gastava uns 200 ms de processador a cada 4 s
     execFile(path.join(SYS32, 'tasklist.exe'), ['/FI', 'IMAGENAME eq PathOfExile*', '/FO', 'CSV', '/NH'], { windowsHide: true }, (e, out) => {
       const on = /PathOfExile/i.test(out || '');
       if (on !== jogoAberto) {
-        if (!on) { // o relógio do mapa para: agora, ou na última linha do log se o jogo já estava fechado
-          let fim = Date.now();
-          if (jogoAberto === null) try { fim = fs.statSync(LOG).mtimeMs; } catch {}
-          if (diario.parar(fim)) mandarDiario();
-        }
         jogoAberto = on; estado.jogo = on; enviar('jogo');
         if (tray) tray.setToolTip(T(on ? 'Olho de Gato (PoE2)' : 'Olho de Gato: esperando o PoE2 abrir'));
         if (on) {
@@ -338,7 +197,7 @@ function iniciar() {
   }
 
   function enviar(tipo) {
-    if (win && !win.isDestroyed()) win.webContents.send('estado', { tipo, ...estado, semLog: !leLog() });
+    if (win && !win.isDestroyed()) win.webContents.send('estado', { tipo, ...estado });
   }
 
   // ---------- ler a tela: SÓ quando você aperta a tecla ----------
@@ -515,7 +374,6 @@ function iniciar() {
         if ((m = /^copia \d+ (jogo|outro)/.exec(l))) aoCopiar(m[1] === 'jogo', mousePx());
         else if ((m = /^frente (jogo|outro)/.exec(l))) { frenteJogo = m[1] === 'jogo'; atualizarAtalhos(); if (!frenteJogo) pararTudo(); }
         else if ((m = /^janela (-?\d+) (-?\d+) (\d+) (\d+)/.exec(l))) mudouAreaJogo({ x: +m[1], y: +m[2], width: +m[3], height: +m[4] });
-        else if ((m = /^exe (.+)$/.exec(l))) achouExe(m[1]);
       }
     });
     p.on('error', () => {});
@@ -537,13 +395,6 @@ function iniciar() {
     dbg2(`area do jogo ${a.x} ${a.y} ${a.width} ${a.height}`);
     // primeira vez: o painel nasce no monitor em que o jogo está
     if (typeof cfg.x !== 'number' && win && !win.isDestroyed() && !mover && !arrasto) mandarModo();
-  }
-  function achouExe(exe) {
-    const c = path.join(path.dirname(exe), 'logs', 'Client.txt');
-    if (cfg.logPath || !leLog() || !fs.existsSync(c)) return;
-    logDoJogo = c;
-    if (cfg.logAuto !== c) { cfg.logAuto = c; salvarCfg(); }
-    if (LOG !== c && !AMB.OLHO_LOG) { lerInicio(); enviar('area'); }
   }
   const dbg2 = (m) => { if (AMB.OLHO_DEBUG) try { fs.appendFileSync(AMB.OLHO_DEBUG, `${m}\n`); } catch {} };
   // Ctrl+C no jogo: cada aperto dá UMA leitura. O jogo grava o texto em partes (dois avisos da mesma cópia), então espera
@@ -581,7 +432,7 @@ function iniciar() {
 
   // ---------- preços que ficam na tela por um tempo ----------
   // O programa não olha a tela sozinho, então não sabe quando a lista ou o inventário fechou: quem diz a hora de o preço
-  // sair é o mouse (vidas.js), a troca de área ou o jogo saindo da frente.
+  // sair é o mouse (vidas.js) ou o jogo saindo da frente.
   const vidas = new Map(); // nome → { area, tempos, esconder, espera()... }
   let relogioVidas = null;
   function darVida(nome, area, tempos, esconder, espera) {
@@ -603,7 +454,7 @@ function iniciar() {
   // atualização, com ou sem o jogo aberto; a pessoa pula quando quiser e vê de novo pelos Ajustes ou pelo olho perto do relógio.
   // Com o jogo aberto, some quando ele sai da frente e volta com ele.
   // NOVIDADE: mudaram os passos (app\novidade.js)? Troque o número, e cada pessoa vê os novos uma vez.
-  const NOV_L = 980, NOV_A = 640, NOVIDADE = '1.5.0-passos';
+  const NOV_L = 980, NOV_A = 640, NOVIDADE = '1.6.0-sem-registro';
   let novWin = null, novRelogio = null, novCalada = 0;
   function fecharNovidade() {
     if (novRelogio) { clearInterval(novRelogio); novRelogio = null; }
@@ -704,6 +555,7 @@ function iniciar() {
     if (MODO_PRINT || lendoTela) return;
     const avisoTela = (msg) => { if (win && !win.isDestroyed()) win.webContents.send('tela-aviso', msg); };
     if (!jogoAberto) { enviarTela({ erro: 'abra o jogo e a tela com os itens (lista da Expedição, Ritual ou inventário)' }); return; }
+    if (cfg.precos === false) { const m = 'o preço está desligado: ligue nos Ajustes'; enviarTela({ erro: m }); avisoTela(m); return; }
     lendoTela = true;
     try {
       // os preços da leitura anterior saem antes (senão entram na foto), e o painel aberto recolhe na bolinha: ele fica em
@@ -793,7 +645,7 @@ function iniciar() {
       if (m.tipo === 'buscar') {
         try {
           if (!SITES_ICONES.test(String(m.url))) throw new Error('endereço fora da lista');
-          const r = await net.fetch(m.url, { headers: m.headers });
+          const r = await pelaRede(m.url, { headers: m.headers });
           const buf = Buffer.from(await r.arrayBuffer());
           if (trab === t) t.postMessage({ tipo: 'buscar', k: m.k, ok: r.ok, status: r.status, buf });
         } catch (e) { if (trab === t) t.postMessage({ tipo: 'buscar', k: m.k, erro: e.message }); }
@@ -1132,9 +984,9 @@ function iniciar() {
   function meusAjustes() {
     const auto = !preco || !preco.ligaFixa();
     return {
-      versao: VERSAO, idioma: idioma.modo(), tamanho: tamanho(), ...vista(), moeda: preco ? preco.moeda() : null, precos: cfg.precos !== false, lerLog: leLog(), lado: ladoPainel(),
+      versao: VERSAO, idioma: idioma.modo(), tamanho: tamanho(), ...vista(), moeda: preco ? preco.moeda() : null, precos: cfg.precos !== false, lado: ladoPainel(),
       liga: auto ? null : preco.liga(), ligaAuto: auto && preco ? preco.liga() || '' : '', ligas,
-      log: LOG ? path.dirname(LOG) : '', perigos: (Array.isArray(cfg.perigos) ? cfg.perigos : []).length, foraDoCanto: typeof cfg.x === 'number', solto: !!cfg.painel, teclas: carasTeclas(),
+      perigos: (Array.isArray(cfg.perigos) ? cfg.perigos : []).length, foraDoCanto: typeof cfg.x === 'number', solto: !!cfg.painel, teclas: carasTeclas(),
     };
   }
   async function ajustar(campo, v) {
@@ -1144,13 +996,11 @@ function iniciar() {
     else if (campo === 'idioma') trocarIdioma(v);
     else if (campo === 'moeda' && [null, 'divine', 'chaos', 'exalted'].includes(v)) trocarMoeda(v);
     else if (campo === 'liga') await trocarLiga(ligas.includes(v) ? v : null);
-    else if (campo === 'precos') { cfg.precos = !!v; salvarCfg(); montarMenu(); if (win && !win.isDestroyed()) win.webContents.send('precos-ligado', cfg.precos); }
-    else if (campo === 'lerLog') { cfg.lerLog = !!v; salvarCfg(); lerInicio(); mandarDiario(); enviar('area'); }
+    else if (campo === 'precos') { cfg.precos = !!v; salvarCfg(); if (v) { carregarLigas(); preco.carregarTroca().catch(() => {}); } montarMenu(); if (win && !win.isDestroyed()) win.webContents.send('precos-ligado', cfg.precos); }
     else if (campo === 'lado' && lugares.LADOS.includes(v)) trocarLado(v);
     else if (campo === 'fechados') { cfg.fechados = (Array.isArray(v) ? v : []).filter((x) => /^[a-z]{3,12}$/.test(x)).slice(0, 20); salvarCfg(); }
     else if (campo === 'perigos') { cfg.perigos = []; salvarCfg(); mandarPerigos(); }
     else if (campo === 'canto') voltarProCanto();
-    else if (campo === 'log') await escolherLog(ajuWin);
     return meusAjustes();
   }
   // os mods de mapa que VOCÊ marcou como perigosos (clicando neles no painel). Só o texto do mod, sem número
@@ -1163,9 +1013,9 @@ function iniciar() {
   }
 
   // ---------- buscas salvas (regex da caixa de procurar do baú e da loja) ----------
-  // Um clique numa busca, no olho = o texto entra UMA vez na caixa de procurar do jogo (pedido do Buzi, 26/12). Só o clique
-  // chega em usarBusca: nenhuma tecla de atalho, nenhum relógio. A área de transferência é só ESCRITA aqui, nunca lida: o
-  // texto fica copiado, e serve de reserva (Ctrl+V na mão) se o jogo não aceitar.
+  // Um clique numa busca, no olho = o texto fica copiado, e a pessoa cola no jogo (Ctrl+F, Ctrl+V). Da 1.4 à 1.5 o programa
+  // apertava essas teclas por ela; saiu em 29/12, a pedido do Buzi: a regra da GGG pra macro é uma ação só no jogo por
+  // acionamento, e eram três teclas. A área de transferência é só ESCRITA aqui, nunca lida.
   const minhasBuscas = () => ({ lista: buscasMod.arrumar(cfg.buscas), limite: buscasMod.LIMITE, maximo: buscasMod.MAXIMO });
   function mandarBuscas() { if (win && !win.isDestroyed()) win.webContents.send('buscas', buscasMod.prontas(cfg.buscas)); }
   let buscaWin = null;
@@ -1184,57 +1034,13 @@ function iniciar() {
     buscaWin.once('ready-to-show', () => { if (buscaWin) { buscaWin.show(); buscaWin.focus(); } });
     buscaWin.loadFile(path.join(__dirname, 'buscas.html'));
   }
-  // o ajudante que aperta as teclas: abre quando o menu do olho abre (já fica pronto pro clique) e fecha 3 min depois
-  let tecProc = null, tecPronto = false, tecEspera = null, tecFim = null;
-  function ligarTeclar() {
-    if (MODO_PRINT || AMB.OLHO_SEM_TECLA || process.platform !== 'win32') return;
-    clearTimeout(tecFim); tecFim = setTimeout(desligarTeclar, 3 * 60000);
-    if (tecProc) return;
-    const p = spawn(POWERSHELL, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'teclar.ps1')], { windowsHide: true });
-    tecProc = p; tecPronto = false;
-    let buf = '';
-    p.stdout.on('data', (d) => {
-      buf += d.toString('utf8');
-      let i;
-      while ((i = buf.indexOf('\n')) >= 0) {
-        const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
-        if (/^pronto/.test(l)) { tecPronto = true; continue; }
-        if (l && tecEspera) { const f = tecEspera; tecEspera = null; f(l); }
-      }
-    });
-    p.stdin.on('error', () => {});
-    p.on('error', () => {});
-    p.on('exit', () => { if (tecProc === p) { tecProc = null; tecPronto = false; if (tecEspera) { const f = tecEspera; tecEspera = null; f('caiu'); } } });
-  }
-  function desligarTeclar() {
-    clearTimeout(tecFim);
-    const p = tecProc; tecProc = null; tecPronto = false;
-    if (p) { try { p.stdin.end('sair\n'); } catch {} setTimeout(() => { try { p.kill(); } catch {} }, 1500); }
-  }
-  let buscando = false;
-  async function usarBusca(id) {
+  function usarBusca(id) {
     const b = buscasMod.achar(cfg.buscas, id);
-    if (!b || buscando || preso()) return;
-    buscando = true;
-    let r = 'caiu';
-    try {
-      clipboard.writeText(b.texto);
-      if (AMB.OLHO_SEM_TECLA) r = 'ok'; // teste: nunca aperta tecla
-      else {
-        ligarTeclar();
-        const ini = Date.now();
-        while (tecProc && !tecPronto && Date.now() - ini < 8000) await dormir(50);
-        if (tecProc && tecPronto) {
-          r = await new Promise((ok) => {
-            const t = setTimeout(() => { tecEspera = null; ok('demorou'); }, 4000);
-            tecEspera = (x) => { clearTimeout(t); ok(x); };
-            try { tecProc.stdin.write('buscar\n'); } catch { clearTimeout(t); tecEspera = null; ok('caiu'); }
-          });
-        }
-      }
-    } catch {} finally { buscando = false; }
-    dbg2(`busca salva: ${r}`);
-    if (win && !win.isDestroyed()) win.webContents.send('busca-feita', { r, nome: b.nome });
+    if (!b || preso()) return;
+    let ok = true;
+    try { clipboard.writeText(b.texto); } catch { ok = false; }
+    dbg2(`busca salva: ${ok ? 'copiada' : 'não copiou'}`);
+    if (win && !win.isDestroyed()) win.webContents.send('busca-feita', { ok, nome: b.nome });
   }
 
   // ---------- "é o que eu uso": os números do que você tem equipado, pra comparar com o item do próximo Ctrl+C ----------
@@ -1408,7 +1214,7 @@ function iniciar() {
   function verTermos() {
     if (!semAceite() || trancado) return;
     if (termosWin && !termosWin.isDestroyed()) { mostrarCartao(termosWin); return; }
-    termosWin = abrirCartao({ pagina: 'termos.html', titulo: 'Olho de Gato: termos de uso', larg: 640, alt: 812, aoFechar: (w) => { if (termosWin === w) termosWin = null; } });
+    termosWin = abrirCartao({ pagina: 'termos.html', titulo: 'Olho de Gato: termos de uso', larg: 640, alt: 858, aoFechar: (w) => { if (termosWin === w) termosWin = null; } });
   }
   function fecharTermos() { if (termosWin && !termosWin.isDestroyed()) termosWin.destroy(); termosWin = null; }
   function aceitarTermos() {
@@ -1564,9 +1370,9 @@ function iniciar() {
     mandarModo();
   }
 
-  // as três funções do painel: "Atos" (campanha), "Mapas" (diário do endgame) e "Preços" (price check)
+  // as duas funções do painel: "Atos" (campanha) e "Preços" (price check)
   function trocarAba(a) {
-    cfg.aba = ['mapas', 'precos'].includes(a) ? a : 'atos';
+    cfg.aba = a === 'precos' ? a : 'atos';
     if (cfg.recolhido) cfg.recolhido = false;
     salvarCfg();
     mandarModo({ aba: cfg.aba });
@@ -1591,15 +1397,6 @@ function iniciar() {
   function voltarProCanto() { delete cfg.x; delete cfg.y; delete cfg.painel; salvarCfg(); aplicarVisibilidade(); mandarModo(); }
   // esquerda, centro ou direita: escolheu de novo, esquece onde o painel tinha sido solto
   function trocarLado(v) { cfg.lado = v; delete cfg.painel; salvarCfg(); mandarModo(); montarMenu(); }
-
-  async function escolherLog(dona) { // sem travar: com a versão "Sync", o programa inteiro parava enquanto a caixa ficava aberta
-    const { filePaths: r } = await dialog.showOpenDialog(...(dona && dona.isDestroyed && !dona.isDestroyed() ? [dona] : []), {
-      title: T('Onde está o Client.txt do Path of Exile 2? (pasta do jogo > logs)'),
-      filters: [{ name: 'Client.txt', extensions: ['txt'] }],
-      properties: ['openFile'],
-    });
-    if (r && r[0]) { cfg.logPath = r[0]; delete cfg.lerLog; salvarCfg(); lerInicio(); enviar('area'); }
-  }
 
   // o menu da bandeja é escrito em português; aqui cada linha vai pro idioma escolhido
   const linhaDoMenu = (i) => ({ ...i, ...(i.label ? { label: T(i.label) } : {}), ...(i.submenu ? { submenu: i.submenu.map(linhaDoMenu) } : {}) });
@@ -1633,7 +1430,7 @@ function iniciar() {
       { label: mover ? `Travar no lugar  (${tc.mover})` : `Mover a janela  (${tc.mover})`, click: () => travar(!mover) },
       { label: `${cfg.recolhido ? 'Abrir o painel' : 'Recolher no olho'}  (${tc.painel})`, click: () => alternarRecolhido() },
       { label: 'Price check (Ctrl+C em cima do item)', type: 'checkbox', checked: cfg.precos !== false, click: (i) => ajustar('precos', i.checked) },
-      { label: 'Mostrar a aba', submenu: [['Atos', 'atos'], ['Mapas', 'mapas'], ['Preços', 'precos']].map(([label, a]) => ({ label, type: 'radio', checked: (cfg.aba || 'atos') === a, click: () => trocarAba(a) })) },
+      { label: 'Mostrar a aba', submenu: [['Atos', 'atos'], ['Preços', 'precos']].map(([label, a]) => ({ label, type: 'radio', checked: (cfg.aba || 'atos') === a, click: () => trocarAba(a) })) },
       { type: 'separator' },
       { label: `No jogo, ${tc.precos}: preços da Expedição, do Ritual e do inventário`, enabled: false },
       { label: `No jogo, ${tc.missoes}: ler as missões`, enabled: false },
@@ -1652,7 +1449,6 @@ function iniciar() {
         { label: `Automática${auto && preco && preco.liga() ? ` (${preco.liga()})` : ''}`, type: 'radio', checked: auto, click: () => trocarLiga(null) },
         ...ligas.map((l) => ({ label: l.replace(/&/g, '&&'), type: 'radio', checked: !auto && preco.liga() === l, click: () => trocarLiga(l) })),
       ] },
-      { label: 'Escolher o Client.txt do jogo…', click: () => escolherLog() },
       { label: 'Voltar o olho pro canto', click: voltarProCanto },
       { type: 'separator' },
       { label: `Olho de Gato ${VERSAO}`, enabled: false },
@@ -1672,7 +1468,7 @@ function iniciar() {
     for (const x of [session.defaultSession, session.fromPartition('rotulos')]) x.setPermissionRequestHandler((_c, _p, f) => f(false));
     // preços: pela rede do próprio Electron (net.fetch); o que é do site de trade (lista de mods e bases) fica na pasta cache
     preco = precoMod.criar({
-      fetch: (u, o) => net.fetch(u, o),
+      fetch: pelaRede,
       cache: CACHE,
       liga: cfg.liga || null,
       moeda: cfg.moeda || null,
@@ -1707,7 +1503,7 @@ function iniciar() {
       const primeira = !MODO_PRINT && !cfg.jaAbriu; // boas-vindas com o passo a passo, só na primeira vez
       if (!primeira) ligarNovidade(); // o recado da atualização, uma vez, quando o jogo estiver na frente
       if (primeira) { cfg.jaAbriu = true; cfg.novidade = NOVIDADE; salvarCfg(); mostrarAte = Date.now() + 90000; } // com o jogo fechado, dá tempo de ler
-      return { ...estado, semLog: !leLog(), primeira, mover, fechados: Array.isArray(cfg.fechados) ? cfg.fechados : [], recolhido: !MODO_PRINT && !!cfg.recolhido, print: !!MODO_PRINT, folga: folga(), aba: MODO_PRINT ? abaDoTeste() : cfg.aba || 'atos', categorias: preco.categorias(), teclas: carasTeclas(), precos: cfg.precos !== false, buscas: buscasMod.prontas(cfg.buscas), equipados: meusItens(), vista: vista(), diario: diarioAgora(), perigos: cfg.perigos || [], versao: VERSAO };
+      return { ...estado, primeira, mover, fechados: Array.isArray(cfg.fechados) ? cfg.fechados : [], recolhido: !MODO_PRINT && !!cfg.recolhido, print: !!MODO_PRINT, folga: folga(), aba: MODO_PRINT ? abaDoTeste() : cfg.aba || 'atos', categorias: preco.categorias(), teclas: carasTeclas(), precos: cfg.precos !== false, buscas: buscasMod.prontas(cfg.buscas), equipados: meusItens(), vista: vista(), perigos: cfg.perigos || [], versao: VERSAO };
     });
     ipcMain.handle('buscas', minhasBuscas);
     ipcMain.handle('salvar-buscas', (_e, l) => { cfg.buscas = buscasMod.arrumar(l); salvarCfg(); mandarBuscas(); return minhasBuscas(); });
@@ -1811,24 +1607,20 @@ function iniciar() {
       b = String(b || '');
       if (b === 'recolher') alternarRecolhido(true);
       else if (b === 'abrir') alternarRecolhido(false);
-      else if (/^aba:(atos|mapas|precos)$/.test(b)) { const doIcone = cfg.recolhido; trocarAba(b.slice(4)); if (doIcone && b === 'aba:precos') comecarVisita(); else fimVisita(); }
-      else if (/^abrir:(atos|mapas|precos)$/.test(b)) { fimVisita(); trocarAba(b.slice(6)); } // pelo menu do olho: fica aberto até recolher
-      else if (b === 'menu') ligarTeclar(); // o menu do olho abriu: o ajudante da busca já fica pronto
+      else if (/^aba:(atos|precos)$/.test(b)) { const doIcone = cfg.recolhido; trocarAba(b.slice(4)); if (doIcone && b === 'aba:precos') comecarVisita(); else fimVisita(); }
+      else if (/^abrir:(atos|precos)$/.test(b)) { fimVisita(); trocarAba(b.slice(6)); } // pelo menu do olho: fica aberto até recolher
       else if (b === 'buscas') abrirBuscas();
       else if (b.startsWith('busca:')) { if (!MODO_PRINT) usarBusca(b.slice(6)); }
       else if (b === 'teclas') abrirTeclas();
       else if (b === 'ajustes') abrirAjustes();
-      else if (b === 'log') { if (!MODO_PRINT) escolherLog(); }
-      else if (b === 'diario-zerar') recomecarDiario(false);
-      else if (b === 'diario-volta') recomecarDiario(true);
       else if (b === 'tela-parar') pararTudo();
       else if (b.startsWith('trade:') && !MODO_PRINT) abrirTrade(b.slice(6));
     });
     let progTeste = null;
-    ipcMain.handle('progresso', (_e, perso) => (MODO_PRINT ? progTeste || {} : progresso[perso || 'padrao'] || {}));
-    ipcMain.on('salvar-progresso', (_e, perso, dados) => {
-      if (MODO_PRINT) return;
-      progresso[perso || 'padrao'] = dados;
+    ipcMain.handle('progresso', () => (MODO_PRINT ? progTeste || {} : progresso.guia));
+    ipcMain.on('salvar-progresso', (_e, dados) => {
+      if (MODO_PRINT || !dados || typeof dados !== 'object') return;
+      progresso.guia = dados;
       salvarProgresso();
     });
 
@@ -1838,7 +1630,7 @@ function iniciar() {
         try { teste = JSON.parse(fs.readFileSync(arg('estado'), 'utf8').replace(/^﻿/, '')); } catch {}
         progTeste = teste.prog || null;
         if (teste.recolhido) win.webContents.send('modo', { mover: !!teste.mover, recolhido: !!teste.recolhido });
-        win.webContents.send('estado', { tipo: teste.tipo || 'area', jogo: true, log: 'teste', ...teste });
+        win.webContents.send('estado', { tipo: teste.tipo || 'area', jogo: true, ...teste });
         if (teste.ocr) setTimeout(() => win.webContents.send('ocr', { linhas: teste.ocr.map((t, i) => (typeof t === 'string' ? { t, x: 0, y: i * 20 } : t)) }), 300);
         // teste da aba Preços: "aba", "preco" (resultado pronto) ou "item" (texto do item: busca de verdade), "tela" (linhas lidas)
         if (teste.aba) win.webContents.send('modo', { mover: false, recolhido: !!teste.recolhido, aba: teste.aba });
@@ -1921,18 +1713,15 @@ function iniciar() {
         return;
       }
       aplicarTamanho();
-      lerInicio();
-      enviar('area');
       checarJogo();
       if (preso()) verTrava(); else win.showInactive();
       if (arg('sair-em')) setTimeout(() => app.quit(), +arg('sair-em') * 1000);
-      setInterval(lerNovo, 400);
       setInterval(checarJogo, 4000);
       vigiarClipboard();
       carregarLigas();
       if (!MODO_PRINT) depoisDeAtualizar();
       if (VE_VERSAO) { primeiraVersao(); setInterval(verVersao, 3 * 3600000); }
-      preco.carregarTroca().catch(() => {}); // já deixa os preços do poe.ninja prontos pro 1º Ctrl+C
+      if (cfg.precos !== false) preco.carregarTroca().catch(() => {}); // já deixa os preços do poe.ninja prontos pro 1º Ctrl+C
     });
 
     if (MODO_PRINT) return;
@@ -1966,7 +1755,6 @@ function iniciar() {
   app.on('will-quit', () => {
     saindo = true;
     if (clipProc) try { clipProc.kill(); } catch {}
-    if (tecProc) try { tecProc.kill(); } catch {}
     globalShortcut.unregisterAll(); ocrParar();
     if (trab) try { trab.terminate(); } catch {}
     for (const a of [tmpFoto, tmpNum]) try { fs.unlinkSync(a); } catch {} // fotos temporárias do inventário

@@ -1,16 +1,15 @@
 /* Ato 2 do PoE2 1.0 (Conquerors of Wraeclast). Pesquisa de 20/12/2026: poe2db (IDs das áreas, missões e o texto
    de cada passo), ConquestCapped (guia do Ato 2 e resistências, 1.0), pathofexile.gg (walkthrough 1.0), Output Lag
    (segredos do Ato 2 e Trial of the Sekhemas 1.0), Overgear, allthings.how, RaidDex, Game8, Polygon, Sportskeeda,
-   GameSpot, TheGamer e Deltia's Gaming. Níveis das áreas e ordem real: o log do jogo (Client.txt). O layout muda a
+   GameSpot, TheGamer e Deltia's Gaming. Níveis das áreas e ordem real: anotados jogando. O layout muda a
    cada vez: direção é tendência. Formato das tarefas: veja o topo de ato5.js. Extras usados aqui:
    - tarefa sem "q" (Kabala, Sisters of Garukhan): não é missão no painel do jogo, então você marca com um clique;
    - "variante" na Halani Gates: portão fechado (G2_3a, dá pra ir antes ou depois da mina); depois da Traitor's
      Passage vem a luta (G2_3);
-   - "ids" na Trial of the Sekhemas: cada corrida do primeiro andar gera uma área Sanctum_1_Foyer_1/2/3 (no log, uma
-     corrida caiu na _1 e a outra na _3) e todas mostram a mesma ficha. A conquista FRAscend1 é gravada dentro dela. */
+   - "ids" na Trial of the Sekhemas: cada corrida do primeiro andar gera uma área Sanctum_1_Foyer_1/2/3 (uma
+     corrida caiu na _1 e a outra na _3) e todas mostram a mesma ficha. */
 window.GUIA.atos[2] = {
   dica: 'Resistência **−10%** no Ato 2 (fogo, frio e raio): pra ficar em 75% precisa somar **85%**. O ato dá **primeira Ascendência, 4 pontos de arma, +1 espaço de Charm e +10% de raio**, tudo fora do marcador da história: **Balbala** (Traitor\'s Passage), **Kabala** (Keth), as **2 relíquias**, a **Final Letter** (Deshar) e as **Sisters of Garukhan** (Spires).',
-  fim: 'FRAct2Complete',
   // nomes das missões como aparecem no painel do jogo (o OCR procura por eles)
   missoes: {
     main: { nome: 'The Trail of Corruption' },
@@ -167,9 +166,9 @@ window.GUIA.atos[2] = {
         { t: 'Desert Map › **Trial of the Sekhemas**.', q: 'trial', onde: 'G2_town', para: 'G2_13', apos: 'G2_13' },
         { t: 'Ache o **Relic Altar**, ponha a **Barya** e fale com a **Balbala**.', q: 'trial', apos: ['Sanctum_1_Foyer_1', 'Sanctum_1_Foyer_2', 'Sanctum_1_Foyer_3'], ocr: ['find a relic altar', 'place your barya', 'speak to balbala'], d: 'O altar fica no meio do mapa. Aqui a Balbala é aliada.' },
         { t: 'Ponha a **Urn Relic** no altar e comece o **Test of Strength**.', q: 'trial', apos: ['Sanctum_1_Foyer_1', 'Sanctum_1_Foyer_2', 'Sanctum_1_Foyer_3'], ocr: ['use the relic altar', 'begin your test of strength'], d: 'A Urn Relic vem da missão. Relíquia não troca depois que a corrida começa.' },
-        { t: 'Passe as salas sem zerar a **Honour**.', q: 'trial', conq: 'FRAscend1', ocr: ['complete the trial of the sekhemas'], d: 'Você escolhe as salas no mapa da Trial. Rápidas: Escape, Chalice e Ritual. Dano baixo? Evite Gauntlet e Hourglass.' },
-        { t: 'Mate o **Rattlecage, the Earthbreaker**.', q: 'trial', conq: 'FRAscend1', ocr: ['defeat rattlecage'] },
-        { id: 'ascendencia', t: 'No **Altar of Ascendancy**, escolha a Ascendência e use os **2 pontos**.', q: 'trial', conq: 'FRAscend1', ocr: ['altar of ascendancy'], d: 'Fica na sala de recompensa, atrás do chefe. Antes de sair: gaste a Sacred Water no Merchant e abra os baús.' },
+        { t: 'Passe as salas sem zerar a **Honour**.', q: 'trial', ocr: ['complete the trial of the sekhemas'], d: 'Você escolhe as salas no mapa da Trial. Rápidas: Escape, Chalice e Ritual. Dano baixo? Evite Gauntlet e Hourglass.' },
+        { t: 'Mate o **Rattlecage, the Earthbreaker**.', q: 'trial', ocr: ['defeat rattlecage'] },
+        { id: 'ascendencia', t: 'No **Altar of Ascendancy**, escolha a Ascendência e use os **2 pontos**.', q: 'trial', ocr: ['altar of ascendancy'], d: 'Fica na sala de recompensa, atrás do chefe. Antes de sair: gaste a Sacred Water no Merchant e abra os baús.' },
       ],
       caminho: [
         'Entrada: o **Relic Altar** no meio do mapa, com a Balbala.',

@@ -17,9 +17,9 @@ input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 3
 input[type=range]::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; margin-top: -6px; border: 4px solid var(--mel); border-radius: 50%; background: var(--luz); }
 #atalhos { display: flex; flex-wrap: wrap; gap: 5px 16px; margin-top: 6px; }
 .par { display: inline-flex; align-items: center; gap: 7px; }
-#pasta { overflow-wrap: anywhere; }
 .ver { margin-top: 9px; color: var(--mel-claro); background: var(--brasa-fundo); border-color: var(--brasa-borda); }
 .ver .i { width: 14px; height: 14px; }
+.aviso-ggg { margin-top: 14px; font-size: 13px; color: var(--texto-3); }
 </style>
 </head>
 <body class="janela">
@@ -34,17 +34,17 @@ input[type=range]::-webkit-slider-thumb { appearance: none; width: 18px; height:
     <div class="linha"><div>Menos movimento<small>Corta as animações.</small></div><button class="liga" type="button" role="switch" id="calmo" aria-label="Menos movimento"></button></div>
   </section>
   <section class="pagina" id="p-precos" hidden>
-    <div class="linha"><div>Preço com Ctrl+C<small>Com o mouse em cima do item, no jogo.</small></div><button class="liga" type="button" role="switch" id="precos" aria-label="Preço com Ctrl+C"></button></div>
+    <div class="linha"><div>Preço dos itens<small>Desligado, ele não busca nada no site de trade.</small></div><button class="liga" type="button" role="switch" id="precos" aria-label="Preço dos itens"></button></div>
     <div class="linha larga"><div>Moeda do preço</div><div class="seg" id="moeda"></div></div>
     <div class="linha"><div>Liga</div><select class="campo" id="liga" aria-label="Liga"></select></div>
     <div class="linha"><div>Teclas de atalho<small id="atalhos"></small></div><button class="botao" type="button" id="teclas">Trocar</button></div>
     <div class="linha"><div>Buscas salvas<small>Os textos que você usa pra procurar no baú e na loja.</small></div><button class="botao" type="button" id="buscas">Abrir</button></div>
   </section>
   <section class="pagina" id="p-jogo" hidden>
-    <div class="linha"><div>Ler o registro do jogo<small>O jogo escreve num arquivo (Client.txt) a área em que você entra, as mortes e o seu nível. O Olho lê isso pra acompanhar os Atos e contar os Mapas. Ele só lê: não muda nada no jogo e nada disso sai do seu computador.</small><button class="botao peq ver" type="button" id="regra">Ver a regra da GGG<svg class="i" viewBox="0 0 16 16"><path d="M6.5 3.5H3.5v9h9v-3M9 2.5h4.5V7M13 3 7.5 8.5"/></svg></button></div><button class="liga" type="button" role="switch" id="lerLog" aria-label="Ler o registro do jogo"></button></div>
-    <div class="linha"><div>Pasta do registro<small id="pasta"></small></div><button class="botao" type="button" id="log">Trocar</button></div>
     <div class="linha"><div>Mods perigosos<small id="perigosos"></small></div><button class="botao" type="button" id="perigos">Limpar</button></div>
     <div class="linha"><div>Lugar do olho<small id="onde"></small></div><button class="botao" type="button" id="canto">Voltar pro canto</button></div>
+    <div class="linha"><div>O que o Olho lê<small>A tela, uma vez por tecla que você aperta, e o item que você copia com Ctrl+C. Nenhum arquivo do jogo, e ele não aperta tecla nem clica por você.</small><button class="botao peq ver" type="button" id="regra">Ver a regra da GGG<svg class="i" viewBox="0 0 16 16"><path d="M6.5 3.5H3.5v9h9v-3M9 2.5h4.5V7M13 3 7.5 8.5"/></svg></button></div></div>
+    <p class="aviso-ggg" lang="en" translate="no">This product isn't affiliated with or endorsed by Grinding Gear Games in any way.</p>
   </section>
   <footer class="baixo"><span class="recado sobre">Tudo grava na hora.</span><button class="botao" type="button" id="novidades">Ver o que mudou</button><button class="botao forte" type="button" id="pronto">Pronto</button></footer>
 </div>

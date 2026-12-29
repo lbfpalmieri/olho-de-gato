@@ -34,7 +34,7 @@ Cor nova entra como token.
 - Botão que leva para fora do programa tem o ícone de sair.
 
 ## Painel
-- Três abas fixas: Atos, Mapas e Preços. Nenhuma some nem troca de lugar.
+- Duas abas fixas: Atos e Preços. Nenhuma some nem troca de lugar.
 - Abre no centro da tela. Nos Ajustes dá para escolher esquerda ou direita; arrastou, fica onde a pessoa soltou.
 - Atos: "Nesta área", "O que falta" e "Ato inteiro" são três botões do mesmo grupo. Cada tarefa é uma frase curta, com o detalhe embaixo.
 - Preços: tudo se resolve ali. Mods da busca sempre à vista, embaixo deles a lista de anúncios, e o navegador só abre no botão "Abrir no trade".

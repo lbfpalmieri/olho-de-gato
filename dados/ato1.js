@@ -13,7 +13,6 @@
    clicando. */
 window.GUIA.atos[1] = {
   dica: 'Resistência **sem penalidade** no Ato 1 (no Ato 2 cai **−10%**). O ato dá **+10% de resistência a frio, +30 de Espírito, +20 de vida e 4 pontos de arma**, tudo em chefes e missões **opcionais**: a história passa direto. Freythorn (+30 de Espírito) é o desvio mais esquecido.',
-  fim: 'FRAct1Complete',
   // nomes das missões como aparecem no painel do jogo (o OCR procura por eles)
   missoes: {
     main: { nome: 'The Mad Wolf of Ogham' },
@@ -276,9 +275,9 @@ window.GUIA.atos[1] = {
       resumo: 'Desvio que vale: +30 de Espírito.',
       toast: 'Freythorn: limpe os <b>3 altares</b> e mate o <b>King in the Mists</b>. A Gembloom Skull dá +30 de Espírito!',
       fazer: [
-        { t: 'Ache e purifique os 3 **Ritual Altars**.', q: 'altares', conq: 'FRGemSkull1', ocr: ['cleanse the ritual altars'], d: 'Clique no altar: vem uma onda de bichos.' },
-        { t: 'No **altar grande**: mate **The King in the Mists**.', q: 'altares', conq: 'FRGemSkull1', ocr: ['defeat the king in the mists'], d: 'O altar grande fica atrás de um **vórtice preto** até você limpar os outros 3.' },
-        { id: 'caveira', t: 'Pegue a **Gembloom Skull** e **use**.', q: 'altares', conq: 'FRGemSkull1', d: 'Botão direito: **+30 de Espírito** pra sempre e uma **Uncut Spirit Gem** nível 4.' },
+        { t: 'Ache e purifique os 3 **Ritual Altars**.', q: 'altares', ocr: ['cleanse the ritual altars'], d: 'Clique no altar: vem uma onda de bichos.' },
+        { t: 'No **altar grande**: mate **The King in the Mists**.', q: 'altares', ocr: ['defeat the king in the mists'], d: 'O altar grande fica atrás de um **vórtice preto** até você limpar os outros 3.' },
+        { id: 'caveira', t: 'Pegue a **Gembloom Skull** e **use**.', q: 'altares', d: 'Botão direito: **+30 de Espírito** pra sempre e uma **Uncut Spirit Gem** nível 4.' },
         { t: 'Na cidade: **Finn** › escolha 1 charm (Ruby, Sapphire ou Topaz).', q: 'altares', opc: true, onde: 'G1_town', ocr: ['talk to finn for your reward'] },
       ],
       chefe: {

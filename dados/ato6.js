@@ -3,7 +3,6 @@
    a cada vez: as direções são tendência, não regra. Formato das tarefas: veja o topo de ato5.js. */
 window.GUIA.atos[6] = {
   dica: 'Resistência cai pra **−50%** no Ato 6 inteiro (fogo, frio e raio): pra ficar em 75% precisa somar **125%**. Nível bom pro Beast: **62 a 64**.',
-  fim: ['FRAct6Complete', 'FRCampaignComplete'],
   missoes: {
     main: { nome: 'The Edge of Oblivion' },
     doryani: { nome: 'Saving the Thaumaturge' },

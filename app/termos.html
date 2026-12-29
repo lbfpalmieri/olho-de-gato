@@ -22,6 +22,7 @@ li.forte { display: block; padding: 14px 16px; margin-bottom: 6px; border: 1px s
 li.forte b { color: var(--mel-claro); }
 li.forte + li { border-top: 0; }
 li u { text-decoration: none; font-weight: 700; color: var(--luz); }
+.ggg { margin: -4px 0 12px; text-align: center; font-size: 13px; color: var(--texto-3); }
 #aceitar { align-self: center; min-height: 48px; padding: 0 56px; font-size: 18px; }
 .pe { display: flex; justify-content: center; gap: 10px; margin-top: 12px; }
 </style>
@@ -32,10 +33,11 @@ li u { text-decoration: none; font-weight: 700; color: var(--luz); }
   <ol>
     <li class="forte"><b>Você usa por sua conta e risco</b>Quem fez o Olho de Gato <u>não se responsabiliza por banimento</u>, suspensão, perda de conta ou de item, nem por qualquer outra punição no jogo.</li>
     <li><div><b>A GGG não aprova nenhum programa de terceiros</b>Ele foi feito para seguir a regra dela, mas quem decide sobre a sua conta é a GGG, e a regra pode mudar. Ninguém pode prometer risco zero.</div><button class="botao peq ver" type="button" data-regra="geral">Ver na íntegra<svg class="i" viewBox="0 0 16 16"><path d="M6.5 3.5H3.5v9h9v-3M9 2.5h4.5V7M13 3 7.5 8.5"/></svg></button></li>
-    <li><div><b>O que ele lê</b>A tela, uma vez a cada tecla que você aperta. O item que você copia com Ctrl+C. E o registro do jogo (Client.txt), pra seguir os Atos e contar os Mapas. Ele não manda nada sobre você pra quem fez.</div><button class="botao peq ver" type="button" data-regra="leitura">Ver na íntegra<svg class="i" viewBox="0 0 16 16"><path d="M6.5 3.5H3.5v9h9v-3M9 2.5h4.5V7M13 3 7.5 8.5"/></svg></button></li>
-    <li><div><b>A busca salva aperta tecla por você</b>Um clique seu cola o texto na caixa de procurar do jogo, uma vez. A GGG não disse se isso pode. Na dúvida, não use as buscas salvas.</div><button class="botao peq ver" type="button" data-regra="macro">Ver na íntegra<svg class="i" viewBox="0 0 16 16"><path d="M6.5 3.5H3.5v9h9v-3M9 2.5h4.5V7M13 3 7.5 8.5"/></svg></button></li>
+    <li><div><b>O que ele lê</b>A tela, uma vez a cada tecla que você aperta, e o item que você copia com Ctrl+C. Ele não lê nenhum arquivo nem a memória do jogo, não aperta tecla e não manda nada sobre você pra quem fez.</div><button class="botao peq ver" type="button" data-regra="leitura">Ver na íntegra<svg class="i" viewBox="0 0 16 16"><path d="M6.5 3.5H3.5v9h9v-3M9 2.5h4.5V7M13 3 7.5 8.5"/></svg></button></li>
+    <li><div><b>O preço de item raro usa o site de trade</b>A GGG não tem um endereço oficial pra isso no PoE 2, e a regra dela não libera os do site. O Olho usa esses, sem login e no limite do site. Na dúvida, desligue o preço nos Ajustes.</div><button class="botao peq ver" type="button" data-regra="site">Ver na íntegra<svg class="i" viewBox="0 0 16 16"><path d="M6.5 3.5H3.5v9h9v-3M9 2.5h4.5V7M13 3 7.5 8.5"/></svg></button></li>
     <li><div><b>Não é oficial, é grátis e não tem garantia</b>É feito por fã, sem ligação com a Grinding Gear Games. Preço e dica podem errar: confira antes de comprar ou vender.</div></li>
   </ol>
+  <p class="ggg" lang="en" translate="no">This product isn't affiliated with or endorsed by Grinding Gear Games in any way.</p>
   <button class="botao forte" id="aceitar" type="button">Li e aceito</button>
   <div class="pe"><button class="botao" id="completos" type="button">Ler os termos completos</button><button class="botao" id="recusar" type="button">Não aceito: fechar</button></div>
 </div>

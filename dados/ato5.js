@@ -4,19 +4,18 @@
 
    Cada item de "fazer" pode ser:
    - texto simples: uma observação (não conta no %);
-   - tarefa { t, d, q, ocr, para, apos, inicio, opc, conq }:
+   - tarefa { t, d, q, ocr, para, apos, inicio, opc }:
        t = o que fazer; d = explicação curta (aparece embaixo, em itálico);
        q = de qual missão ('main' = história; as outras estão em "missoes");
        ocr = pedaços do texto do passo no painel de missões do jogo (inglês), pra marcar sozinho;
        para = área pra onde a tarefa leva ("Enter X" no jogo marca);
        apos = área que, visitada, prova que a tarefa foi feita;
        inicio = feita assim que a missão aparece no painel;
-       opc = opcional (não conta no %); conq = conquista do log que prova (ex.: FRGemSkull);
+       opc = opcional (não conta no %);
        onde = área onde a tarefa acontece, se não for a área dela (ex.: entregar na cidade): a lista
               "o que falta" manda você pra lá. */
 window.GUIA.atos[5] = {
   dica: 'Resistência **−40%** (vira **−50%** na Noble Terraces). O ato dá **+5% de vida, +40 de Espírito e 4 pontos de arma**, quase tudo em **desvios**: o marcador da história passa direto. Fale com todo NPC novo na hora e não demore fora de uma área (ela reseta).',
-  fim: 'FRAct5Complete',
   // nomes das missões como aparecem no painel do jogo (o OCR procura por eles)
   missoes: {
     main: { nome: 'The Siege of Oriath' },
@@ -179,7 +178,7 @@ window.GUIA.atos[5] = {
         { t: '**Summon Elwynian** e fale com ela.', q: 'blighted', ocr: ['explore the blighted crypt', 'summon elwynian', 'speak to elwynian'], d: 'Marcador brilhante no chão, de preferência antes do waypoint.' },
         { t: 'Ache a fonte da praga.', q: 'blighted', ocr: ['source of the blight'], d: 'Marcador no mapa: **Plagued Core**.' },
         { t: 'Destrua o **Heart of the Blight** e mate o **Blighted Revulsion**.', q: 'blighted', ocr: ['swarming blighted', 'blighted revulsion'], d: 'Vêm ondas de bichos: fique de costas pra uma parede.' },
-        { t: 'Pegue a **Gemcrust Skull** e **use**.', q: 'blighted', conq: 'FRGemSkull', ocr: ['gemcrust skull', 'take a reward from elwynian'], d: 'Fica em cima de um túmulo de pedra. Botão direito: **+40 de Espírito** pra sempre.' },
+        { t: 'Pegue a **Gemcrust Skull** e **use**.', q: 'blighted', ocr: ['gemcrust skull', 'take a reward from elwynian'], d: 'Fica em cima de um túmulo de pedra. Botão direito: **+40 de Espírito** pra sempre.' },
       ],
       caminho: ['Área sem saída: volte pras Tombs pelo waypoint.'],
       chefe: {

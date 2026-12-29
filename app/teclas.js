@@ -7,8 +7,8 @@ const ACOES = [
   { id: 'mostrar', nome: 'Esconder ou mostrar', sobre: 'O Olho de Gato inteiro.', padrao: 'Control+Shift+O' },
   { id: 'mover', nome: 'Mover a janela', sobre: 'Solta e trava de novo.', padrao: 'Control+Shift+M' },
   { id: 'painel', nome: 'Abrir e recolher', sobre: 'O painel do Olho.', padrao: 'Control+Shift+C' },
-  { id: 'anterior', nome: 'Área anterior', sobre: 'No guia dos Atos.', padrao: 'Control+Shift+Left' },
-  { id: 'proxima', nome: 'Próxima área', sobre: 'No guia dos Atos.', padrao: 'Control+Shift+Right' },
+  { id: 'anterior', nome: 'Área anterior', sobre: 'Volta uma área no guia.', padrao: 'Control+Shift+Left' },
+  { id: 'proxima', nome: 'Próxima área', sobre: 'Cheguei na próxima do guia.', padrao: 'Control+Shift+Right' },
 ];
 const MODS = ['Control', 'Alt', 'Shift'];
 const SOZINHA = /^(F([1-9]|1\d|2[0-4])|Insert|Home|End|PageUp|PageDown)$/; // pode sem Ctrl nem Alt: não escreve nada no chat

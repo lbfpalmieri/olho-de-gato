@@ -5,7 +5,7 @@ const TAMANHOS = [[0.85, '85%'], [1, '100%'], [1.25, '125%'], [1.5, '150%']];
 const MOEDAS = [['', 'Automática'], ['divine', 'Divine'], ['exalted', 'Exalted'], ['chaos', 'Chaos']];
 const IDIOMAS = [['misto', 'Híbrido'], ['pt', 'Português'], ['en', 'English']];
 const SOBRE_IDIOMA = { misto: 'Explicações em português, coisas do jogo em inglês.', pt: 'Tudo em português, com os nomes do jogo em português.', en: 'Tudo em inglês, menos o guia dos Atos.' };
-const LIGAS = ['calmo', 'precos', 'lerLog'];
+const LIGAS = ['calmo', 'precos'];
 let limparTimer = null;
 
 function grupo(id, opcoes, agora, escolher) {
@@ -37,8 +37,6 @@ function desenhar(a) {
   $('canto').disabled = !a.foraDoCanto;
   $('perigosos').textContent = a.perigos ? `${a.perigos} ${a.perigos === 1 ? 'marcado' : 'marcados'} por você.` : 'Nenhum ainda. Marque no preço da waystone (Ctrl+C nela).';
   $('perigos').disabled = !a.perigos; $('perigos').textContent = 'Limpar';
-  $('pasta').textContent = a.log || 'Não achei. Aponte o Client.txt, na pasta logs do jogo.'; $('pasta').title = a.log || '';
-  $('log').disabled = !a.lerLog;
   const t = a.teclas || {}, at = $('atalhos'); at.textContent = '';
   for (const [nome, tecla] of [['Preços na tela', t.precos], ['Esconder', t.mostrar]]) {
     if (!tecla) continue;
@@ -54,7 +52,6 @@ for (const id of LIGAS) $(id).addEventListener('click', () => muda(id, $(id).get
 $('fundo').addEventListener('input', () => { encher(); window.olho.ajustar('fundo', +$('fundo').value / 100); });
 $('liga').addEventListener('change', () => muda('liga', $('liga').value || null));
 $('canto').addEventListener('click', () => muda('canto'));
-$('log').addEventListener('click', () => muda('log'));
 // limpar pede um segundo clique: as marcas são da pessoa e não voltam
 $('perigos').addEventListener('click', () => {
   const b = $('perigos'); clearTimeout(limparTimer);
@@ -68,5 +65,5 @@ $('regra').addEventListener('click', () => window.olho.verRegra('leitura'));
 $('novidades').addEventListener('click', () => window.olho.verNovidades());
 for (const id of ['pronto', 'fechar']) $(id).addEventListener('click', () => window.olho.fecharAjustes());
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') window.olho.fecharAjustes(); });
-window.addEventListener('focus', carregar); // voltou da janela das teclas ou da pasta do jogo
+window.addEventListener('focus', carregar); // voltou da janela das teclas
 carregar();

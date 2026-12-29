@@ -10,7 +10,6 @@
    Formato das tarefas: veja o topo de ato5.js. */
 window.GUIA.atos[3] = {
   dica: 'Resistência **−20%** (vira **−30%** na Black Chambers, a última área): pra ficar em 75% precisa somar **95%**. O ato dá **4 pontos de arma, +30 de Espírito, +10% de fogo, 2 de Ascensão** e um **Venom Draught**, quase tudo fora da história. **Silverfist** (Jungle Ruins), **Blackjaw** (Machinarium) e o **Sacrificial Heart** (Aggorat) não aparecem no painel de missões: procure no mapa.',
-  fim: 'FRAct3Complete',
   // nomes das missões como aparecem no painel do jogo (o OCR procura por eles)
   missoes: {
     main: { nome: 'Legacy of the Vaal' },
@@ -141,7 +140,7 @@ window.GUIA.atos[3] = {
       alerta: 'Antes de cada sala o **Trialmaster** oferece modificadores: escolha **1** (eles se somam). Fuja dos que mexem com o chão e com a sua velocidade.',
       toast: 'Trial of Chaos: escolha bem os modificadores. Morreu? Pegue outro Ultimatum com o <b>Trialmaster</b>.',
       fazer: [
-        { t: 'Complete as **4 salas** e mate o chefe da última.', q: 'caos', conq: 'FRAscend2', ocr: ['complete trialmaster s challenges'], d: 'Ao terminar: **+2 pontos de Ascensão**. Abra a tela de Ascensão e gaste na hora.' },
+        { t: 'Complete as **4 salas** e mate o chefe da última.', q: 'caos', ocr: ['complete trialmaster s challenges'], d: 'Ao terminar: **+2 pontos de Ascensão**. Abra a tela de Ascensão e gaste na hora.' },
       ],
       chefe: {
         nome: 'Uxmal, Chetza ou Bahlak (sorteado)',
@@ -218,7 +217,7 @@ window.GUIA.atos[3] = {
       toast: 'Azak Bog: mate a <b>Ignagduk</b> e use a <b>Gemrot Skull</b>. Vale +30 de Espírito!',
       fazer: [
         { t: 'Ache e mate a **Ignagduk, the Bog Witch**.', q: 'bruxa', ocr: ['kill ignagduk'], d: 'Marcador no mapa: **Gor-gor Mog**.' },
-        { t: 'Pegue a **Gemrot Skull** e **use**. Pegue também a **Ghastly Spear**.', q: 'bruxa', id: 'a3-gemrot', conq: 'FRGemSkull2', ocr: ['pick up ignagduk s ghastly spear'], d: 'Botão direito na Skull: **+30 de Espírito** pra sempre.' },
+        { t: 'Pegue a **Gemrot Skull** e **use**. Pegue também a **Ghastly Spear**.', q: 'bruxa', id: 'a3-gemrot', ocr: ['pick up ignagduk s ghastly spear'], d: 'Botão direito na Skull: **+30 de Espírito** pra sempre.' },
         { t: 'Na cidade: leve a lança ao **Servi** e escolha um **charm**.', q: 'bruxa', onde: 'G3_town', opc: true, ocr: ['talk to servi', 'take reward'], d: 'Thawing, Staunching, Antidote, Dousing ou Grounding: escolha o que mais te atrapalha (ex.: Thawing contra congelamento).' },
       ],
       caminho: ['Área sem saída: volte pela Matlan ou pelo waypoint.'],

@@ -33,8 +33,7 @@ contextBridge.exposeInMainWorld('olho', {
   ajustar: (campo, v) => ipcRenderer.invoke('ajustar', campo, v),
   fecharAjustes: () => ipcRenderer.send('fechar-ajustes'),
   aoPrecosLigado: (f) => ipcRenderer.on('precos-ligado', (_e, v) => f(!!v)),
-  // diário de mapas, e os mods de mapa que você marca como perigosos
-  aoDiario: (f) => ipcRenderer.on('diario', (_e, d) => f(d)),
+  // os mods de mapa que você marca como perigosos
   aoPerigos: (f) => ipcRenderer.on('perigos', (_e, l) => f(l)),
   marcarPerigo: (k, sim) => ipcRenderer.send('perigo', k, !!sim),
   abrirGerador: () => ipcRenderer.send('abrir-gerador'),
@@ -68,6 +67,6 @@ contextBridge.exposeInMainWorld('olho', {
   rebuscarCasa: (k, ajustes) => ipcRenderer.invoke('rebuscar-casa', k, ajustes),
   arrastar: (v) => ipcRenderer.send('arrastar', !!v),
   botao: (b) => ipcRenderer.send('botao', b),
-  progresso: (perso) => ipcRenderer.invoke('progresso', perso),
-  salvarProgresso: (perso, dados) => ipcRenderer.send('salvar-progresso', perso, dados),
+  progresso: () => ipcRenderer.invoke('progresso'),
+  salvarProgresso: (dados) => ipcRenderer.send('salvar-progresso', dados),
 });
